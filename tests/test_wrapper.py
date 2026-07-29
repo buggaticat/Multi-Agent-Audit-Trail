@@ -73,7 +73,8 @@ def test_wrap_intercepts_openai_sync_streaming_and_subagent_spans():
     assert wrap(client, tracer=tracer, provider="openai") is client  # idempotent
 
     logger = client.auditagent.multi_agent
-    context = logger.start_orchestration("orch-wrap", "wrapped")
+    context = logger.start_orchestration("wrapped")
+    assert context.root_span is None
     logger.create_and_register_agent(context, "main", "Main", "orchestrator", "gpt-test")
     logger.create_and_register_agent(
         context, "child", "Child", "subagent", "gpt-test", parent_agent_id="main"
@@ -164,33 +165,3 @@ def test_wrap_intercepts_anthropic_sync_and_streaming_calls():
     assert "anthropic.messages.create" in names
     assert names.count("anthropic.messages.stream") == 2
     assert names.count("tool_use") == 2
-
-
-def test_wrap_intercepts_langchain_async_runnable():
-    async def run():
-        from langchain_core.messages import AIMessage
-
-        class Runnable:
-            async def ainvoke(self, _messages):
-                return AIMessage(
-                    content="answer",
-                    usage_metadata={"input_tokens": 2, "output_tokens": 1, "total_tokens": 3},
-                )
-
-        tracer = Tracer()
-        runnable = wrap(
-            Runnable(),
-            tracer=tracer,
-            provider="langchain",
-            model="gpt-test",
-            metadata={"chatbot_node": "agent"},
-        )
-        response = await runnable.ainvoke(["hello"])
-        assert response.content == "answer"
-        span = next(iter(tracer._spans.values()))
-        assert span.name == "langchain.chat.agent"
-        assert span.token_count == 3
-
-    import asyncio
-
-    asyncio.run(run())

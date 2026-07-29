@@ -4,7 +4,7 @@ import asyncio
 
 from langchain_core.messages import AIMessage
 
-from backend.chatbot.dev_interceptor import DevChatbotInterceptor
+from backend.dev.dev_interceptor import DevChatbotInterceptor
 from backend.logging_core.tracer import Tracer
 
 
@@ -32,12 +32,14 @@ def test_dev_interceptor_records_chatbot_model_and_tool_hierarchy() -> None:
             handle.output = {"tool_iterations": 1}
 
         spans = list(tracer._spans.values())
-        root = next(span for span in spans if span.span_type.value == "task")
+        root = next(span for span in spans if span.parent_span_id is None)
         model_span = next(span for span in spans if span.name == "langchain.chat.agent")
         tool_span = next(span for span in spans if span.name == "chatbot.tool.query_logs")
 
         assert handle.trace_id == str(root.trace_id)
         assert model_span.trace_id == root.trace_id == tool_span.trace_id
+        assert root.name == "agent.AuditAgent Chatbot.turn"
+        assert root.span_type.value == "function"
         assert model_span.metadata["project_id"] == "project-a"
         assert model_span.metadata["agent_name"] == "AuditAgent Chatbot"
         assert model_span.token_count == 7

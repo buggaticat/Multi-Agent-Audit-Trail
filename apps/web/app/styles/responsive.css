@@ -1,0 +1,447 @@
+@media (max-width: 1250px) {
+  .chat-panel {
+    width: min(270px, var(--chat-panel-width, 270px));
+  }
+
+  .logs-layout {
+    grid-template-columns: fit-content(820px) 280px;
+    justify-content: start;
+  }
+}
+
+@media (max-width: 980px) {
+  .app-shell {
+    display: block;
+  }
+
+  .chat-panel {
+    position: static;
+    width: calc(100% - var(--sidebar-width));
+    min-height: 500px;
+    margin-left: var(--sidebar-width);
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .app-main {
+    margin-right: 0 !important;
+    width: calc(100% - var(--sidebar-width)) !important;
+  }
+
+  .logs-layout {
+    height: 600px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .token-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .token-chart {
+    height: 210px;
+  }
+
+  .activity-card {
+    grid-row: auto;
+  }
+
+  .agent-card {
+    grid-column: auto;
+  }
+
+  .llm-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .llm-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tool-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .app-shell {
+    --sidebar-width: 69px !important;
+  }
+
+  .sidebar {
+    width: 69px;
+    align-items: center;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .sidebar > .brand span,
+  .nav-item span,
+  .side-label {
+    display: none;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sidebar-bottom {
+    width: 100%;
+  }
+
+  .app-main {
+    margin-left: 69px;
+    width: calc(100% - 69px) !important;
+  }
+
+  .chat-panel {
+    width: calc(100% - 69px);
+    margin-left: 69px;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .top-actions .status-dot {
+    display: none;
+  }
+
+  .content {
+    padding: 24px 15px;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .heading-actions {
+    width: 100%;
+  }
+
+  .heading-actions button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .filter-bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px;
+  }
+
+  .search-wrap {
+    flex-basis: 100%;
+  }
+
+  .filter-separator {
+    display: none;
+  }
+
+  .select-wrap {
+    flex: 1;
+  }
+
+  .filter-bar > .icon-button {
+    flex: 0 0 30px;
+  }
+
+  .logs-layout {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+
+  .explorer-card {
+    height: 570px;
+  }
+
+  .detail-card {
+    height: 465px;
+    margin-top: 12px;
+  }
+
+  .dashboard-filters {
+    flex-wrap: wrap;
+  }
+
+  .filter-divider,
+  .group-label {
+    display: none;
+  }
+
+  .filter-more {
+    margin-left: auto;
+  }
+
+  .token-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .token-chart {
+    height: 230px;
+  }
+
+  .dashboard-footer {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .donut-wrap {
+    justify-content: center;
+  }
+
+  .dashboard-heading {
+    margin-bottom: 20px;
+  }
+}
+
+body {
+  font-size: 14px;
+}
+
+.brand {
+  font-size: 18px;
+}
+
+.side-label {
+  font-size: 11px;
+}
+
+.nav-item {
+  font-size: 14px;
+  min-height: 40px;
+}
+
+.local-status {
+  font-size: 11px;
+}
+
+.breadcrumbs {
+  font-size: 14px;
+}
+
+.status-dot {
+  font-size: 12px;
+}
+
+.page-heading h1 {
+  font-size: 31px;
+}
+
+.page-heading p {
+  font-size: 14px;
+}
+
+.eyebrow {
+  font-size: 11px;
+}
+
+.primary-button,
+.secondary-button {
+  font-size: 13px;
+}
+
+.search-wrap input {
+  font-size: 13px;
+}
+
+.select-wrap select {
+  font-size: 12px;
+}
+
+.toolbar-select {
+  font-size: 12px;
+}
+
+.explorer-toolbar strong {
+  font-size: 14px;
+}
+
+.explorer-toolbar span {
+  font-size: 12px;
+}
+
+.table-head {
+  font-size: 11px;
+}
+
+.span-row {
+  font-size: 12px;
+  min-height: 54px;
+}
+
+.row-model,
+.row-duration,
+.row-cost {
+  font-size: 11px;
+}
+
+.type-label,
+.status {
+  font-size: 11px;
+}
+
+.detail-heading h3 {
+  font-size: 16px;
+}
+
+.detail-grid label,
+.detail-description label {
+  font-size: 10px;
+}
+
+.detail-grid strong {
+  font-size: 12px;
+}
+
+.detail-tabs button {
+  font-size: 12px;
+}
+
+.detail-description p {
+  font-size: 12px;
+}
+
+.trace-link,
+.mono {
+  font-size: 10px;
+}
+
+.chat-title strong {
+  font-size: 13px;
+}
+
+.chat-title span,
+.chat-context {
+  font-size: 11px;
+}
+
+.message-bubble {
+  font-size: 12px;
+}
+
+.suggestions button {
+  font-size: 11px;
+}
+
+.chat-input textarea {
+  font-size: 12px;
+}
+
+.chat-note {
+  font-size: 10px;
+}
+
+.group-label,
+.group-button,
+.filter-more {
+  font-size: 12px;
+}
+
+.kpi-top {
+  font-size: 12px;
+}
+
+.kpi-value {
+  font-size: 27px;
+}
+
+.kpi-bottom {
+  font-size: 11px;
+}
+
+.card-heading h2 {
+  font-size: 14px;
+}
+
+.card-heading p,
+.legend,
+.card-link {
+  font-size: 11px;
+}
+
+.chart-y,
+.chart-x {
+  font-size: 10px;
+}
+
+.bar-label {
+  font-size: 11px;
+}
+
+.donut-legend {
+  font-size: 11px;
+}
+
+.agent-table-head {
+  font-size: 10px;
+}
+
+.agent-row {
+  font-size: 12px;
+}
+
+.agent-row > span:not(:first-child),
+.agent-row strong {
+  font-size: 11px;
+}
+
+.dashboard-footer {
+  font-size: 10px;
+}
+
+.status-dot.offline {
+  color: var(--red);
+}
+
+.status-dot.offline > span {
+  background: var(--red);
+  box-shadow: 0 0 0 3px #f2767622;
+}
+
+.legend i,
+.donut-legend i,
+.token-legend i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.token-legend {
+  flex-wrap: wrap;
+}
+
+.token-metric.input strong {
+  color: #7d8cff;
+}
+
+.token-metric.output strong {
+  color: #ee9a65;
+}
+
+.cost-summary strong {
+  color: #55c9a5;
+}
+
+.toolbar-select {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  color: #929bad;
+  background: #171b24;
+  border: 1px solid #29303e;
+  border-radius: 5px;
+  font-size: 10px;
+}

@@ -14,9 +14,10 @@ from typing import Any, Callable, Iterator
 
 from backend.api.ingest import SpanPayload, _get_prev_hash, _upsert_trace, _write_span
 from backend.chatbot.config import config
+from backend.logging_core.batch_interceptor import intercept_tool_call
 from backend.logging_core.multi_agent_logging import MultiAgentLogger
 from backend.logging_core.tracer import Span, Tracer
-from backend.logging_core.wrapper import intercept_tool_call, wrap
+from backend.dev.dev_wrapper import wrap
 from database.database import SessionLocal
 
 
@@ -70,8 +71,7 @@ class DevChatbotInterceptor:
             return
 
         context = self.multi_agent.start_orchestration(
-            orchestration_id=f"chatbot:{thread_id}",
-            workflow_name="auditagent.chatbot.query",
+            "auditagent.chatbot.query",
             input_data={"message_length": len(message)},
             metadata={
                 "project_id": project_id,
@@ -86,14 +86,15 @@ class DevChatbotInterceptor:
             role="log-analysis-agent",
             model=config.model_name,
         )
-        handle = ChatTraceHandle(trace_id=str(context.root_span.trace_id))
+        handle = ChatTraceHandle()
         try:
             with self.multi_agent.agent_turn(
                 context,
                 "auditagent-chatbot",
                 f"query:{thread_id}",
                 input_data={"message_length": len(message)},
-            ):
+            ) as turn_span:
+                handle.trace_id = str(turn_span.trace_id)
                 yield handle
         except Exception as exc:
             self.multi_agent.finalize_orchestration(context, error=exc)
@@ -110,13 +111,7 @@ class DevChatbotInterceptor:
     ) -> Any:
         if not self.enabled:
             return await runnable.ainvoke(messages)
-        wrapped = wrap(
-            runnable,
-            tracer=self.tracer,
-            provider="langchain",
-            model=config.model_name,
-            metadata={"chatbot_node": node},
-        )
+        wrapped = wrap(runnable, tracer=self.tracer, model=config.model_name, metadata={"chatbot_node": node})
         return await wrapped.ainvoke(messages)
 
     async def invoke_tool(

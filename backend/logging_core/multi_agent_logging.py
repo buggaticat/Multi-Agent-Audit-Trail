@@ -24,15 +24,25 @@ def _safe_end(span: Span) -> None:
 
 @dataclass
 class MultiAgentLoggingContext:
-    orchestration_id: str
-    root_span: Span
+    workflow_name: str
+    root_agent_span: Optional[Span] = None
+    orchestration_metadata: Dict[str, Any] = field(default_factory=dict)
+    orchestration_input_data: Optional[Dict[str, Any]] = None
     _agents_by_id: Dict[str, AgentNode] = field(default_factory=dict)
     _active_turn_spans: Dict[str, Span] = field(default_factory=dict)   # "{agent_id}:{turn_id}" -> span
     _handoff_spans: Dict[str, Span] = field(default_factory=dict)       # handoff_id -> span
-    _tool_spans_by_call: Dict[str, Span] = field(default_factory=dict)  # tool_call_id -> span
 
     def _turn_key(self, agent_id: str, turn_id: str) -> str:
         return f"{agent_id}:{turn_id}"
+
+    @property
+    def root_span(self) -> Optional[Span]:
+        """Backward-compatible alias for the root agent span."""
+        return self.root_agent_span
+
+    @root_span.setter
+    def root_span(self, value: Optional[Span]) -> None:
+        self.root_agent_span = value
 
 
 class MultiAgentLogger:
@@ -45,31 +55,25 @@ class MultiAgentLogger:
     """
 
     def __init__(self, tracer_instance: Optional[Tracer] = None, provider: str = "anthropic"):
-        # Use the configured singleton by default so orchestration spans and
-        # provider streamer spans are delivered by the same sender.
+        # Use the configured singleton by default so agent turns and provider
+        # streamer spans are delivered by the same sender.
         self.tracer = tracer_instance or _default_tracer
         self.provider = provider
 
     def start_orchestration(
         self,
-        orchestration_id: str,
         workflow_name: str,
         metadata: Optional[Dict[str, Any]] = None,
         input_data: Optional[Dict[str, Any]] = None,
     ) -> MultiAgentLoggingContext:
-        # An orchestration always starts a new trace, even if another trace is
-        # active in the caller's ContextVar (for example after an exception).
-        root_span = self.tracer.start_trace(f"{self.provider}.multi_agent.orchestration")
-        root_span.log(
-            input_data=input_data or {"workflow_name": workflow_name},
-            metadata={
-                "provider": self.provider,
-                "orchestration_id": orchestration_id,
-                "workflow_name": workflow_name,
-                **(metadata or {}),
-            },
+        # Orchestration is now metadata only. The first root agent turn starts
+        # the actual trace root so the root agent, not a synthetic workflow
+        # span, owns the trace.
+        return MultiAgentLoggingContext(
+            workflow_name=workflow_name,
+            orchestration_metadata=metadata or {},
+            orchestration_input_data=input_data,
         )
-        return MultiAgentLoggingContext(orchestration_id=orchestration_id, root_span=root_span)
 
     def register_agent(self, context: MultiAgentLoggingContext, agent: AgentNode) -> AgentNode:
         context._agents_by_id[agent.agent_id] = agent
@@ -110,23 +114,37 @@ class MultiAgentLogger:
     ) -> Span:
         agent = self._require_agent(context, agent_id)
         parent = self._resolve_turn_parent_span(context, agent)
-        turn_span = self.tracer.start_span(
-            name=f"agent.{agent.agent_name}.turn",
-            span_type=SpanType.FUNCTION,
-            parent=parent,
-            input_data=input_data or {"turn_id": turn_id},
-            metadata={
-                "provider": self.provider,
-                "orchestration_id": context.orchestration_id,
-                "agent_id": agent.agent_id,
-                "agent_name": agent.agent_name,
-                "agent_role": agent.role,
-                "turn_id": turn_id,
-                "parent_agent_id": agent.parent_agent_id,
-                **(agent.metadata or {}),
-                **(metadata or {}),
-            },
-        )
+        base_metadata = {
+            "provider": self.provider,
+            "workflow_name": context.workflow_name,
+            "agent_id": agent.agent_id,
+            "agent_name": agent.agent_name,
+            "agent_role": agent.role,
+            "turn_id": turn_id,
+            "parent_agent_id": agent.parent_agent_id,
+            **(context.orchestration_metadata or {}),
+            **(agent.metadata or {}),
+            **(metadata or {}),
+        }
+        if parent is None:
+            turn_span = self.tracer.start_root_span(
+                name=f"agent.{agent.agent_name}.turn",
+                span_type=SpanType.FUNCTION,
+                input_data=input_data or {"turn_id": turn_id},
+                metadata=base_metadata,
+                model=agent.model,
+            )
+            if context.root_agent_span is None:
+                context.root_agent_span = turn_span
+        else:
+            turn_span = self.tracer.start_span(
+                name=f"agent.{agent.agent_name}.turn",
+                span_type=SpanType.FUNCTION,
+                parent=parent,
+                input_data=input_data or {"turn_id": turn_id},
+                metadata=base_metadata,
+                model=agent.model,
+            )
         context._active_turn_spans[context._turn_key(agent_id, turn_id)] = turn_span
         agent.span_id = str(turn_span.span_id)
         return turn_span
@@ -195,7 +213,9 @@ class MultiAgentLogger:
     ) -> Span:
         from_agent = self._require_agent(context, from_agent_id)
         to_agent = self._require_agent(context, to_agent_id)
-        parent = self._resolve_latest_agent_turn_span(context, from_agent_id) or context.root_span
+        parent = self._resolve_latest_agent_turn_span(context, from_agent_id) or context.root_agent_span
+        if parent is None:
+            raise ValueError(f"Agent {from_agent_id} must have an active or root turn before starting a handoff.")
 
         handoff_span = self.tracer.start_span(
             name=f"handoff.{from_agent.agent_name}_to_{to_agent.agent_name}",
@@ -204,7 +224,7 @@ class MultiAgentLogger:
             input_data=input_data or {"reason": reason},
             metadata={
                 "provider": self.provider,
-                "orchestration_id": context.orchestration_id,
+                "workflow_name": context.workflow_name,
                 "handoff_id": handoff_id,
                 "handoff_reason": reason,
                 "from_agent_id": from_agent_id,
@@ -237,59 +257,6 @@ class MultiAgentLogger:
         _safe_end(handoff_span)
         return handoff_span
 
-    def start_tool_call(
-        self,
-        context: MultiAgentLoggingContext,
-        tool_call_id: str,
-        tool_name: str,
-        input_data: Optional[Dict[str, Any]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-        agent_id: Optional[str] = None,
-        turn_id: Optional[str] = None,
-    ) -> Span:
-        parent = context.root_span
-        if agent_id and turn_id:
-            parent = context._active_turn_spans.get(context._turn_key(agent_id, turn_id)) or context.root_span
-        elif agent_id:
-            parent = self._resolve_latest_agent_turn_span(context, agent_id) or context.root_span
-
-        tool_span = self.tracer.start_span(
-            name=tool_name or "tool_use",
-            span_type=SpanType.TOOL,
-            parent=parent,
-            input_data=input_data or {},
-            metadata={
-                "provider": self.provider,
-                "orchestration_id": context.orchestration_id,
-                "tool_call_id": tool_call_id,
-                "agent_id": agent_id,
-                "turn_id": turn_id,
-                **(metadata or {}),
-            },
-        )
-        context._tool_spans_by_call[tool_call_id] = tool_span
-        return tool_span
-
-    def end_tool_call(
-        self,
-        context: MultiAgentLoggingContext,
-        tool_call_id: str,
-        output: Optional[Dict[str, Any]] = None,
-        stop_reason: str = "completed",
-        error: Optional[Exception] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-    ) -> Optional[Span]:
-        tool_span = context._tool_spans_by_call.pop(tool_call_id, None)
-        if tool_span is None:
-            return None
-        if error is not None:
-            tool_span.log(error=_error_from_exception(error), stop_reason="error")
-        else:
-            tool_span.log(output=output or {}, stop_reason=stop_reason)
-        _merge_metadata(tool_span, metadata)
-        _safe_end(tool_span)
-        return tool_span
-
     def log_agent_error(
         self,
         context: MultiAgentLoggingContext,
@@ -304,7 +271,9 @@ class MultiAgentLogger:
         if target is None:
             target = self._resolve_latest_agent_turn_span(context, agent_id)
         if target is None:
-            target = context.root_span
+            target = context.root_agent_span
+        if target is None:
+            raise ValueError(f"Agent {agent_id} is not active and no root agent span exists.")
 
         target.log(error=_error_from_exception(error), stop_reason="error")
         _merge_metadata(target, {"agent_id": agent_id, **(metadata or {})})
@@ -325,7 +294,10 @@ class MultiAgentLogger:
             span = context._active_turn_spans.get(context._turn_key(agent_id, turn_id))
             if span is not None:
                 return span
-        return self._resolve_latest_agent_turn_span(context, agent_id) or context.root_span
+        span = self._resolve_latest_agent_turn_span(context, agent_id) or context.root_agent_span
+        if span is None:
+            raise ValueError(f"Agent {agent_id} is not currently active in this orchestration context.")
+        return span
 
     def finalize_orchestration(
         self,
@@ -334,10 +306,7 @@ class MultiAgentLogger:
         stop_reason: str = "completed",
         error: Optional[Exception] = None,
         metadata: Optional[Dict[str, Any]] = None,
-    ) -> Span:
-        for tool_call_id in list(context._tool_spans_by_call.keys()):
-            self.end_tool_call(context=context, tool_call_id=tool_call_id, stop_reason="cancelled")
-
+    ) -> Optional[Span]:
         for key, turn_span in list(context._active_turn_spans.items()):
             context._active_turn_spans.pop(key, None)
             if turn_span.ended_at is None:
@@ -350,13 +319,15 @@ class MultiAgentLogger:
                 handoff_span.log(stop_reason="cancelled")
                 _safe_end(handoff_span)
 
-        if error is not None:
-            context.root_span.log(error=_error_from_exception(error), stop_reason="error")
-        else:
-            context.root_span.log(output=output or {}, stop_reason=stop_reason)
-        _merge_metadata(context.root_span, metadata)
-        _safe_end(context.root_span)
-        return context.root_span
+        root_span = context.root_agent_span
+        if root_span is not None and root_span.ended_at is None:
+            if error is not None:
+                root_span.log(error=_error_from_exception(error), stop_reason="error")
+            else:
+                root_span.log(output=output or {}, stop_reason=stop_reason)
+            _merge_metadata(root_span, metadata)
+            _safe_end(root_span)
+        return root_span
 
     def _require_agent(self, context: MultiAgentLoggingContext, agent_id: str) -> AgentNode:
         agent = context._agents_by_id.get(agent_id)
@@ -364,12 +335,21 @@ class MultiAgentLogger:
             raise ValueError(f"Agent {agent_id} is not registered in this orchestration context.")
         return agent
 
-    def _resolve_turn_parent_span(self, context: MultiAgentLoggingContext, agent: AgentNode) -> Span:
+    def _resolve_turn_parent_span(
+        self,
+        context: MultiAgentLoggingContext,
+        agent: AgentNode,
+    ) -> Optional[Span]:
         if agent.parent_agent_id:
             parent = self._resolve_latest_agent_turn_span(context, agent.parent_agent_id)
             if parent is not None:
                 return parent
-        return context.root_span
+            if context.root_agent_span is not None:
+                return context.root_agent_span
+            raise ValueError(
+                f"Parent agent {agent.parent_agent_id} is not active and no root agent span exists."
+            )
+        return None
 
     def _resolve_latest_agent_turn_span(
         self,
@@ -381,5 +361,3 @@ class MultiAgentLogger:
             if key_agent_id == agent_id and turn_span.ended_at is None:
                 return turn_span
         return None
-
-

@@ -16,7 +16,7 @@ from backend.chatbot.agent.state import ChatState
 from backend.chatbot.agent.tools import compact_tool_result, fetch_log_records, get_schema_description, run_sql_query
 from backend.chatbot.charts.generator import generate_chart
 from backend.chatbot.config import config
-from backend.chatbot.dev_interceptor import DevChatbotInterceptor, get_dev_chatbot_interceptor
+from backend.dev.dev_interceptor import DevChatbotInterceptor, get_dev_chatbot_interceptor
 from backend.chatbot.db.schemas import ChartRequest, LogPanelRequest
 from backend.chatbot.security.masking import sanitize_for_llm
 

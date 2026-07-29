@@ -172,6 +172,28 @@ class Tracer:
         """Inject the AsyncEventSender so Span.end() can enqueue spans."""
         self._sender = sender
 
+    def start_root_span(self, name, span_type, input_data=None, metadata=None, model=None):
+        """Start a new trace root with a configurable span type."""
+        span_id = uuid.uuid4()
+        trace_id = uuid.uuid4()
+        span = Span(
+            span_id=span_id,
+            trace_id=trace_id,
+            parent_span_id=None,
+            root_span_id=span_id,
+            name=name,
+            span_type=span_type,
+            model=model,
+            started_at=datetime.now(timezone.utc),
+            input_data=input_data,
+            metadata=metadata or {},
+            _tracer=self,
+            _parent_span=None,
+        )
+        self._spans[span_id] = span
+        span._token = _current_span.set(span)
+        return span
+
     def start_span(self, name, span_type, input_data=None, parent=None, metadata=None, model=None):
         parent_span = parent if parent is not None else _current_span.get()
         span_id = uuid.uuid4()
@@ -184,7 +206,6 @@ class Tracer:
                 key: value
                 for key, value in (parent_span.metadata or {}).items()
                 if key in {
-                    "orchestration_id",
                     "workflow_name",
                     "project_id",
                     "agent_id",
@@ -214,21 +235,7 @@ class Tracer:
         return span
 
     def start_trace(self, name):
-        span_id = uuid.uuid4()
-        trace_id = uuid.uuid4()
-        span = Span(
-            span_id = span_id,
-            trace_id = trace_id,
-            span_type = SpanType.TASK,
-            name = name,
-            root_span_id = span_id,
-            model = None,
-            started_at = datetime.now(timezone.utc),
-            _tracer = self,
-            )
-        self._spans[span_id] = span
-        span._token = _current_span.set(span)
-        return span
+        return self.start_root_span(name, SpanType.TASK)
     
     def current_span(self):
         return _current_span.get()

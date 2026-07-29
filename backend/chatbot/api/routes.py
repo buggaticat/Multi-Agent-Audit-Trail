@@ -16,7 +16,7 @@ from langgraph.types import StateSnapshot
 from backend.chatbot.agent.graph import build_chat_graph
 from backend.chatbot.agent.tools import fetch_log_records
 from backend.chatbot.config import config
-from backend.chatbot.dev_interceptor import get_dev_chatbot_interceptor
+from backend.dev.dev_interceptor import get_dev_chatbot_interceptor
 from backend.chatbot.db.schemas import ChatHistoryMessage, ChatHistoryResponse
 from backend.chatbot.db.schemas import ChatQueryRequest, ChatQueryResponse
 from backend.chatbot.db.schemas import LogPanelRequest

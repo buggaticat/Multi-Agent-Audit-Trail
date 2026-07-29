@@ -52,7 +52,8 @@ def test_multi_agent_logger_uses_the_configured_tracer_by_default():
 def test_subagent_stream_and_tools_share_the_orchestration_trace():
     tracer = Tracer()
     logger = MultiAgentLogger(tracer_instance=tracer, provider="openai")
-    context = logger.start_orchestration("orch-1", "research")
+    context = logger.start_orchestration("research")
+    assert context.root_span is None
     logger.create_and_register_agent(context, "main", "Main", "orchestrator", "gpt-test")
     logger.create_and_register_agent(
         context,
@@ -94,7 +95,8 @@ def test_subagent_stream_and_tools_share_the_orchestration_trace():
 def test_streamer_accepts_an_explicit_parent_for_thread_boundaries():
     tracer = Tracer()
     logger = MultiAgentLogger(tracer_instance=tracer, provider="openai")
-    context = logger.start_orchestration("orch-2", "threaded")
+    context = logger.start_orchestration("threaded")
+    assert context.root_span is None
     logger.create_and_register_agent(context, "worker", "Worker", "subagent", "gpt-test")
     worker_turn = logger.start_agent_turn(context, "worker", "turn-1")
 
