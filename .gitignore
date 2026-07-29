@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.chatbot_checkpoints.sqlite*
+audit_tool.db*
+.env
+.env.local
+node_modules/
+.next/
+*.tsbuildinfo
+.codex-git/
+.vscode/
+backend-server*.log
