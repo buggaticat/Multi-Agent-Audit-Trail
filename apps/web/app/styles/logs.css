@@ -415,6 +415,8 @@
   height: 100%;
   display: flex;
   flex-direction: column;
+  gap: 16px;
+  min-width: 0;
   overflow: auto;
   padding: 19px;
 }
@@ -463,7 +465,7 @@
 }
 
 .detail-grid label,
-.detail-description label {
+.detail-code-field label {
   color: #626d7f;
   font-size: 9px;
   text-transform: uppercase;
@@ -479,51 +481,33 @@
   white-space: nowrap;
 }
 
-.detail-tabs {
+.detail-code-stack {
   display: flex;
-  gap: 3px;
-  padding: 13px 0 9px;
-  border-bottom: 1px solid var(--border-soft);
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
 }
 
-.detail-tabs button {
-  padding: 0 8px 7px;
-  color: #6e7889;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  font-size: 10px;
+.detail-code-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
-.detail-tabs button.active {
-  color: #c7ceff;
-  border-bottom-color: var(--purple);
-}
-
-.detail-description {
-  padding-top: 15px;
-}
-
-.detail-description p {
-  margin: 7px 0 11px;
-  color: #9aa4b4;
-  font-size: 10px;
-  line-height: 1.55;
-}
-
-.detail-code-view,
-.metadata-view {
-  overflow: auto;
+.detail-code-view {
+  margin: 0;
   min-height: 120px;
-  margin: 13px 0 0;
   padding: 14px;
   color: #d0d6e3;
   background: #0d1016;
   border: 1px solid var(--border-soft);
   border-radius: 6px;
   font: 12px/1.65 "DM Mono", monospace;
-  white-space: pre-wrap;
-  word-break: break-word;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+  tab-size: 2;
 }
 
 .detail-footer {

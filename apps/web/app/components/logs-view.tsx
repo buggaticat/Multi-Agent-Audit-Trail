@@ -138,16 +138,31 @@ function SpanRow({
   );
 }
 
+function formatCodeValue(value: unknown) {
+  if (value == null) return "null";
+  if (typeof value === "string") return value;
+
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function CodeBlockField({ label, value }: { label: string; value: unknown }) {
+  return (
+    <div className="detail-code-field">
+      <label>{label}</label>
+      <pre className="detail-code-view">{formatCodeValue(value)}</pre>
+    </div>
+  );
+}
+
 function DetailPanel({ span, onViewTrace }: { span?: Span; onViewTrace: () => void }) {
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
-  const [tab, setTab] = useState<"overview" | "metadata">("overview");
 
   useEffect(() => {
     setCopyState("idle");
-  }, [span?.id]);
-
-  useEffect(() => {
-    setTab("overview");
   }, [span?.id]);
 
   if (!span) {
@@ -214,23 +229,15 @@ function DetailPanel({ span, onViewTrace }: { span?: Span; onViewTrace: () => vo
         </div>
       </div>
 
-      <div className="detail-tabs">
-        <button type="button" className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}>
-          Overview
-        </button>
-        <button type="button" className={tab === "metadata" ? "active" : ""} onClick={() => setTab("metadata")}>
-          Metadata
-        </button>
+      <div className="detail-code-stack">
+        <CodeBlockField label="Input data" value={span.input} />
+        <CodeBlockField label="Output data" value={span.output} />
+        <CodeBlockField label="Error" value={span.error} />
+        <CodeBlockField label="Reasoning" value={span.reasoning} />
+        <CodeBlockField label="Tool calls" value={span.tool_calls} />
+        <CodeBlockField label="Stop reason" value={span.stop_reason} />
+        <CodeBlockField label="Metadata" value={span.metadata} />
       </div>
-
-      {tab === "overview" ? (
-        <div className="detail-description">
-          <label>Summary</label>
-          <p>{span.summary}</p>
-        </div>
-      ) : (
-        <pre className="detail-code-view">{JSON.stringify(span.metadata, null, 2)}</pre>
-      )}
 
       <div className="detail-footer">
         <button type="button" className="secondary-button" onClick={onViewTrace}>

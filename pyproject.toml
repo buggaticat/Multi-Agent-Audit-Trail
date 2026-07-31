@@ -23,4 +23,4 @@ dependencies = [
 audit_trail = "audit_trail.cli.main:main"
 
 [tool.setuptools.packages.find]
-include = ["audit_trail*"]
+include = ["audit_trail*", "backend*", "database*"]

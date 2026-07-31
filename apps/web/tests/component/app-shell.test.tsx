@@ -63,18 +63,18 @@ test("logs view renders fetched spans and the selected span detail", async () =>
         started_at: "2026-07-29T00:00:00Z",
         duration_ms: 125,
         cost_usd: 0.12,
-        status: "success",
-        input: {},
-        output: {},
-        tool_calls: [],
+        status: "error",
+        input: { prompt: "Draft a plan" },
+        output: { answer: "Plan ready" },
+        tool_calls: [{ id: "call-1", name: "search_web" }],
         input_tokens: 10,
         output_tokens: 20,
         token_count: 30,
-        stop_reason: null,
-        reasoning: null,
+        stop_reason: "completed",
+        reasoning: "I searched the project docs first.",
         summary: "Root summary",
-        error: null,
-        metadata: { request_id: "req-1" },
+        error: { type: "TimeoutError", message: "Timed out waiting for retry" },
+        metadata: { request_id: "req-1", agent_role: "planner" },
       },
       {
         id: "span-child",
@@ -89,14 +89,14 @@ test("logs view renders fetched spans and the selected span detail", async () =>
         duration_ms: 25,
         cost_usd: 0.01,
         status: "success",
-        input: {},
-        output: {},
-        tool_calls: [],
+        input: { prompt: "Follow up" },
+        output: { answer: "Child answer" },
+        tool_calls: [{ id: "call-2", name: "lookup" }],
         input_tokens: 0,
         output_tokens: 0,
         token_count: 0,
-        stop_reason: null,
-        reasoning: null,
+        stop_reason: "completed",
+        reasoning: "Child reasoning",
         summary: "Child summary",
         error: null,
         metadata: { tool_name: "search" },
@@ -132,14 +132,21 @@ test("logs view renders fetched spans and the selected span detail", async () =>
   render(React.createElement(Harness));
 
   await screen.findByRole("button", { name: /Root span/ });
-  expect(screen.getByText("Root summary")).toBeVisible();
-  expect(screen.getByText("Planner")).toBeVisible();
+  expect(screen.getByText("Input data")).toBeVisible();
+  expect(screen.getByText(/"prompt": "Draft a plan"/)).toBeVisible();
+  expect(screen.getByText(/"type": "TimeoutError"/)).toBeVisible();
+  expect(screen.getByText("I searched the project docs first.")).toBeVisible();
+  expect(screen.getByText(/"name": "search_web"/)).toBeVisible();
+  expect(screen.getByText("completed")).toBeVisible();
+  expect(screen.getByText(/"request_id": "req-1"/)).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: /view dashboard/i }));
   expect(onDashboard).toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: /Tool call/i }));
-  expect(screen.getByText("Child summary")).toBeVisible();
+  expect(screen.getByText("Child reasoning")).toBeVisible();
+  expect(screen.getByText(/"name": "lookup"/)).toBeVisible();
+  expect(screen.getByText(/"tool_name": "search"/)).toBeVisible();
 });
 
 test("dashboard view renders chart data from the fixture payload", async () => {

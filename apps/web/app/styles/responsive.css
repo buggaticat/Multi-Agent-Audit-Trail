@@ -296,7 +296,7 @@ body {
 }
 
 .detail-grid label,
-.detail-description label {
+.detail-code-field label {
   font-size: 10px;
 }
 
@@ -304,11 +304,7 @@ body {
   font-size: 12px;
 }
 
-.detail-tabs button {
-  font-size: 12px;
-}
-
-.detail-description p {
+.detail-code-view {
   font-size: 12px;
 }
 

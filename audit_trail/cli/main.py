@@ -19,6 +19,23 @@ from .db import database_url_from_path, init_database
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _workspace_root() -> Path:
+    """Find the repository root that contains the pnpm workspace."""
+
+    override = os.environ.get("AUDIT_TRAIL_WORKSPACE_ROOT")
+    if override:
+        candidate = Path(override).expanduser()
+        if candidate.is_dir():
+            return candidate.resolve()
+
+    for start in (Path.cwd(), ROOT):
+        for path in (start, *start.parents):
+            if (path / "pnpm-workspace.yaml").is_file() and (path / "apps" / "web" / "package.json").is_file():
+                return path
+
+    return ROOT
+
+
 def _build_parser() -> argparse.ArgumentParser:
     """Create the top-level parser and subcommands."""
 
@@ -118,6 +135,13 @@ def _run_logs(args: argparse.Namespace) -> int:
     host = args.host or settings.host
     port = args.port or settings.port
     env = _backend_environment(args, host=host, port=port)
+    workspace_root = _workspace_root()
+    if not (workspace_root / "pnpm-workspace.yaml").is_file():
+        _print_status(
+            "Could not locate the pnpm workspace. Run this command from the repository root "
+            "or set AUDIT_TRAIL_WORKSPACE_ROOT to that directory."
+        )
+        return 1
     backend_cmd = [
         sys.executable,
         "-m",
@@ -128,7 +152,7 @@ def _run_logs(args: argparse.Namespace) -> int:
         "--port",
         str(port),
     ]
-    backend_kwargs: dict[str, object] = {"cwd": ROOT, "env": env}
+    backend_kwargs: dict[str, object] = {"cwd": workspace_root, "env": env}
     if hasattr(subprocess, "CREATE_NO_WINDOW"):
         backend_kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
 
@@ -144,7 +168,7 @@ def _run_logs(args: argparse.Namespace) -> int:
         _print_status("Starting the local web app.")
 
         webapp_cmd = ["pnpm", "--filter", "@audit-trail/web", "run", "dev"]
-        webapp_kwargs: dict[str, object] = {"cwd": ROOT, "env": env}
+        webapp_kwargs: dict[str, object] = {"cwd": workspace_root, "env": env}
         completed = subprocess.run(webapp_cmd, check=False, **webapp_kwargs)
         return completed.returncode
     except FileNotFoundError:
