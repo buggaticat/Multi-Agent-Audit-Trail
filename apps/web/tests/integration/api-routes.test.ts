@@ -154,6 +154,40 @@ test("chat routes require auth configuration and forward project-scoped payloads
   }
 });
 
+test("chat routes accept the documented fallback chatbot auth env vars", async () => {
+  process.env.AUDITAGENT_API_URL = "https://api.example.com";
+  process.env.AUDITAGENT_PROJECT_ID = "project-123";
+  process.env.CHATBOT_API_KEY = "";
+  process.env.AUDITAGENT_CHATBOT_API_KEY = "fallback-secret";
+
+  const restoreFetch = setFetchMock(async (url, init) => {
+    if (!url.endsWith("/api/chat/query")) {
+      throw new Error(`Unexpected backend request: ${url}`);
+    }
+
+    assert.equal((init?.headers as Record<string, string>).authorization, "Bearer fallback-secret");
+    const payload = JSON.parse(String(init?.body));
+    assert.deepEqual(payload.project_id, "project-123");
+    return new Response(JSON.stringify({ answer: "ok" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+
+  try {
+    const postResponse = await chatPOST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ thread_id: "thread-1", message: "Hello" }),
+      }),
+    );
+    assert.equal(postResponse.status, 200);
+    assert.equal((await postResponse.json()).answer, "ok");
+  } finally {
+    restoreFetch();
+  }
+});
+
 test("chat route returns validation errors before calling the backend", async () => {
   process.env.CHATBOT_API_KEY = "chat-secret";
   const missingThread = await chatHistoryGET(new Request("http://localhost/api/chat", { method: "GET" }));

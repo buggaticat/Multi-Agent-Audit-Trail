@@ -45,6 +45,16 @@ CLI_HELP_TEXT = dedent(
           Returns:
             0 on success, 1 on failure.
 
+      audit_trail config chatbot-key [--value VALUE]
+          Store the shared chatbot API key in the workspace-local env files.
+          Takes:
+            --value VALUE  Write the key without prompting.
+          Returns:
+            0 on success, 1 on failure.
+          Notes:
+            This updates the root, backend, and web .env.local files so the CLI,
+            backend, and Next.js proxy all read the same key.
+
       audit_trail help [cli|sdk]
           Show this CLI help or the SDK help text.
           Takes:
@@ -62,4 +72,3 @@ def help_text(topic: str = "cli") -> str:
     if topic == "sdk":
         return sdk_help_text()
     return CLI_HELP_TEXT
-

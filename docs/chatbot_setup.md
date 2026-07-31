@@ -8,25 +8,30 @@ tool calls in one graph round run concurrently; Plotly rendering is moved off th
 ## Local setup
 
 1. Install dependencies: `python -m pip install -r requirements.txt`
-2. Copy `.env.example` values into your environment and replace both API-key placeholders.
-3. Set separate credentials for OpenAI and browser-to-backend authentication:
+2. Configure the shared chatbot key from the terminal:
+
+   ```powershell
+   audit_trail config chatbot-key
+   ```
+
+   Use `--value` if you want to supply the key non-interactively.
+3. Set `OPENAI_API_KEY` separately for the backend process:
 
    ```powershell
    $env:OPENAI_API_KEY = "sk-proj-..."
-   $env:CHATBOT_API_KEY = "a-separate-random-shared-secret"
    ```
 
-   Alternatively, put both variables in `backend/.env.local`. They serve different
-   purposes and must not be treated as interchangeable.
+   You can also store it in the workspace `.env.local` files if you prefer.
 4. Start (or restart) the API after changing environment variables:
    `uvicorn backend.main:app --reload`
-4. Install web dependencies from the repository root: `pnpm install`
-5. Start the UI in another terminal: `pnpm --filter @audit-trail/web dev`
+5. Install web dependencies from the repository root: `pnpm install`
+6. Start the UI in another terminal: `pnpm --filter @audit-trail/web dev`
 
-The Next.js and API processes must receive the same `AUDITAGENT_PROJECT_ID` and `CHATBOT_API_KEY`.
-Set `AUDITAGENT_API_URL` on the Next.js server to the FastAPI origin. The web server forwards the shared
-chatbot key, so the credential is not shipped to the browser. If your deployment prefers a server-only
-name, the Next.js proxy also accepts `AUDITAGENT_CHATBOT_API_KEY` and `BACKEND_CHATBOT_API_KEY`.
+The CLI writes `CHATBOT_API_KEY` into the workspace-local `.env.local` files, so the
+Next.js proxy and backend read the same secret without shipping it to the browser.
+If your deployment prefers a server-only name, the Next.js proxy also accepts
+`AUDITAGENT_CHATBOT_API_KEY` and `BACKEND_CHATBOT_API_KEY`. Set `AUDITAGENT_API_URL`
+on the Next.js server to the FastAPI origin.
 
 ## Security model
 

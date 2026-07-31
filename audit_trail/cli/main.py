@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import subprocess
 import sys
@@ -17,6 +18,12 @@ from .help import help_text
 from .db import database_url_from_path, init_database
 
 ROOT = Path(__file__).resolve().parents[2]
+_CHATBOT_ENV_KEY = "CHATBOT_API_KEY"
+_WORKSPACE_ENV_RELATIVE_PATHS = (
+    Path(".env.local"),
+    Path("backend") / ".env.local",
+    Path("apps") / "web" / ".env.local",
+)
 
 
 def _workspace_root() -> Path:
@@ -57,6 +64,18 @@ def _build_parser() -> argparse.ArgumentParser:
 
     doctor_parser = subparsers.add_parser("doctor", help="Check the local environment and database wiring.")
     doctor_parser.add_argument("--quiet", action="store_true", help="Suppress the status summary.")
+
+    config_parser = subparsers.add_parser("config", help="Configure local secrets for this workspace.")
+    config_subparsers = config_parser.add_subparsers(dest="config_command", required=True)
+    chatbot_key_parser = config_subparsers.add_parser(
+        "chatbot-key",
+        help="Store the shared chatbot API key in the workspace env files.",
+    )
+    chatbot_key_parser.add_argument(
+        "--value",
+        default=None,
+        help="Write this key without prompting. Useful for automation.",
+    )
 
     help_parser = subparsers.add_parser("help", help="Show CLI or SDK help.")
     help_parser.add_argument("topic", nargs="?", choices=("cli", "sdk"), default="cli", help="Help topic to show.")
@@ -101,6 +120,49 @@ def _backend_environment(args: argparse.Namespace, *, host: str, port: int) -> d
     env["AUDITAGENT_API_URL"] = _backend_url(host, port)
     env["NEXT_PUBLIC_AUDITAGENT_PROJECT_ID"] = project_id
     return env
+
+
+def _workspace_env_paths(workspace_root: Path) -> list[Path]:
+    """Return the local env files that should stay in sync for this workspace."""
+
+    return [workspace_root / relative_path for relative_path in _WORKSPACE_ENV_RELATIVE_PATHS]
+
+
+def _upsert_env_value(path: Path, key: str, value: str) -> None:
+    """Write or replace one env assignment without disturbing other lines."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existing_lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    updated_lines: list[str] = []
+    replaced = False
+
+    for raw_line in existing_lines:
+        stripped = raw_line.lstrip()
+        if stripped and not stripped.startswith("#") and "=" in raw_line:
+            existing_key = raw_line.split("=", 1)[0].strip()
+            if existing_key == key:
+                if not replaced:
+                    updated_lines.append(f"{key}={value}")
+                    replaced = True
+                continue
+        updated_lines.append(raw_line)
+
+    if not replaced:
+        if updated_lines:
+            updated_lines.append("")
+        updated_lines.append(f"{key}={value}")
+
+    path.write_text("\n".join(updated_lines) + "\n", encoding="utf-8")
+
+
+def _resolve_chatbot_key(args: argparse.Namespace) -> str:
+    """Return the chatbot API key from CLI input or a secure terminal prompt."""
+
+    if args.value is not None:
+        return args.value.strip()
+    if not sys.stdin.isatty():
+        raise RuntimeError("No terminal is available. Pass --value to configure the chatbot API key non-interactively.")
+    return getpass.getpass("Enter chatbot API key: ").strip()
 
 
 def _print_status(message: str) -> None:
@@ -216,6 +278,28 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         return 1
 
 
+def _cmd_config_chatbot_key(args: argparse.Namespace) -> int:
+    """Persist the chatbot API key in the workspace-local env files."""
+
+    key = _resolve_chatbot_key(args)
+    if not key:
+        _print_status("Chatbot API key cannot be empty.")
+        return 1
+
+    workspace_root = _workspace_root()
+    env_paths = _workspace_env_paths(workspace_root)
+    for path in env_paths:
+        _upsert_env_value(path, _CHATBOT_ENV_KEY, key)
+
+    _print_status(
+        "Stored CHATBOT_API_KEY in "
+        + ", ".join(str(path.relative_to(workspace_root).as_posix()) for path in env_paths)
+        + "."
+    )
+    _print_status("Restart the backend and web app so they pick up the new key.")
+    return 0
+
+
 def _cmd_help(args: argparse.Namespace) -> int:
     """Print the CLI or SDK help text."""
 
@@ -236,6 +320,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_init_db(args)
         if args.command == "doctor":
             return _cmd_doctor(args)
+        if args.command == "config" and args.config_command == "chatbot-key":
+            return _cmd_config_chatbot_key(args)
         if args.command == "help":
             return _cmd_help(args)
 

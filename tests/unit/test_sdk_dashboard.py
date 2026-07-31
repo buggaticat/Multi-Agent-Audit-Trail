@@ -46,8 +46,6 @@ def test_sdk_root_exposes_all_dashboard_metrics(monkeypatch) -> None:
     monkeypatch.setattr(sdk_dashboard, "dashboard_data", lambda **_kwargs: payload)
     monkeypatch.setattr(sdk_dashboard, "logs_data", lambda **_kwargs: log_payload)
 
-    client = sdk.AuditTrailDashboardClient(database_url="sqlite:///test.db", project_id="project-a")
-
     assert sdk.dashboard(database_url="sqlite:///test.db", project_id="project-a") == payload
     assert sdk.kpis(database_url="sqlite:///test.db", project_id="project-a") == payload["kpis"]
     assert sdk.kpi_deltas(database_url="sqlite:///test.db", project_id="project-a") == payload["kpis"]["deltas"]
@@ -68,21 +66,55 @@ def test_sdk_root_exposes_all_dashboard_metrics(monkeypatch) -> None:
     assert sdk.total_input_tokens(database_url="sqlite:///test.db", project_id="project-a") == 12
     assert sdk.total_output_tokens(database_url="sqlite:///test.db", project_id="project-a") == 8
     assert sdk.total_tokens(database_url="sqlite:///test.db", project_id="project-a") == 20
-    assert client.list_logs() == log_payload
+    assert sdk.list_logs(database_url="sqlite:///test.db", project_id="project-a") == log_payload
 
 
 def test_sdk_module_keeps_wrapper_export() -> None:
     assert callable(sdk.wrap)
+    assert not hasattr(sdk, "AuditTrailDashboardClient")
+    assert not hasattr(sdk, "AuditTrailClient")
+    assert not hasattr(sdk, "AuditAgentClientContext")
+    assert not hasattr(sdk, "AuditTrailClientContext")
 
 
 def test_sdk_help_describes_the_public_surface() -> None:
     help_text = sdk.help()
 
     assert "Audit Trail SDK" in help_text
-    assert "wrap(client, tracer=None, cost_calculator=None, provider=None, metadata=None, model=None)" in help_text
-    assert "init_db(database_url=None, database_path=None) -> str" in help_text
-    assert "AuditTrailDashboardClient" in help_text
-    assert "close() -> None" in help_text
-    assert 'list_logs(*, period="24h", search="", event_type=None, limit=100, offset=0, project_id=None)' in help_text
-    assert 'token_analytics(*, window="1h", period="24h", project_id=None)' in help_text
-    assert "help() -> str" in help_text
+    assert "Public functions from `audit_trail.sdk`:" in help_text
+    for fragment in [
+        "activity(",
+        "agents(",
+        "cost_analytics(",
+        "cost_by_model(",
+        "dashboard(",
+        "help() -> str",
+        "help_text() -> str",
+        "kpi_deltas(",
+        "kpis(",
+        "list_logs(",
+        "llm_analytics(",
+        "reliability(",
+        "root_p95_duration_ms(",
+        "success_rate(",
+        "token_analytics(",
+        "tool_analytics(",
+        "total_cost_usd(",
+        "total_input_tokens(",
+        "total_output_tokens(",
+        "total_tokens(",
+        "total_traces(",
+        "trace_analytics(",
+        "trace_count(",
+        "wrap(",
+    ]:
+        assert fragment in help_text
+    assert "AuditTrailDashboardClient" not in help_text
+    assert "AuditAgentClientContext" not in help_text
+    assert "AuditTrailClientContext" not in help_text
+    assert "Purpose:" not in help_text
+    assert "Client methods:" not in help_text
+    assert "Payload shapes:" not in help_text
+    assert "Lower-level submodule helpers:" not in help_text
+    assert "dashboard_data" not in help_text
+    assert "logs_data" not in help_text

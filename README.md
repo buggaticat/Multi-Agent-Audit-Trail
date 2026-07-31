@@ -29,3 +29,4 @@ the local Next.js app through `pnpm`.
 
 - [`TESTING.md`](./TESTING.md) explains the current test suite, what each layer covers, and what is intentionally out of scope.
 - [`apps/web/README.md`](./apps/web/README.md) covers the Next.js web client setup and local run instructions.
+- [`docs/chatbot_setup.md`](./docs/chatbot_setup.md) shows the chatbot CLI setup flow.

@@ -7,7 +7,6 @@ namespace.
 
 from __future__ import annotations
 
-from backend.logging_core.wrapper import AuditAgentClientContext, wrap
+from backend.logging_core.wrapper import wrap
 
-__all__ = ["AuditAgentClientContext", "wrap"]
-
+__all__ = ["wrap"]

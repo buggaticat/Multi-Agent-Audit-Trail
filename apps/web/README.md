@@ -20,11 +20,14 @@ environment variables before starting Next.js:
 ```bash
 AUDITAGENT_API_URL=http://localhost:8000
 AUDITAGENT_PROJECT_ID=default
-CHATBOT_API_KEY=replace-with-the-backend-shared-key
 ```
 
+From the repository root, run `audit_trail config chatbot-key` to write the
+shared chatbot key into the workspace-local `.env.local` files. The Next.js
+proxy and backend already read that secret from disk, so it never needs to be
+checked into the repo or exposed to the browser.
+
 If your environment manager uses a different server-only name, `AUDITAGENT_CHATBOT_API_KEY`
-and `BACKEND_CHATBOT_API_KEY` are also accepted by the Next.js proxy. The key
-must still match the backend's `CHATBOT_API_KEY` exactly. The FastAPI process
-must receive the database, OpenAI, chatbot, and ingestion variables documented
-in the repository `.env.example`.
+and `BACKEND_CHATBOT_API_KEY` are also accepted by the Next.js proxy. The FastAPI
+process still needs the database, OpenAI, chatbot, and ingestion variables
+documented in the repository setup docs.

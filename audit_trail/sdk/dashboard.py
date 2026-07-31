@@ -333,11 +333,6 @@ class AuditTrailDashboardClient:
 
         self.close()
 
-
-AuditTrailClient = AuditTrailDashboardClient
-LogsMetrics = AuditTrailDashboardClient
-
-
 def _client(
     *,
     database_url: str | None = None,
@@ -665,8 +660,6 @@ def total_tokens(
 
 
 __all__ = [
-    "AuditTrailDashboardClient",
-    "AuditTrailClient",
     "activity",
     "agents",
     "cost_analytics",

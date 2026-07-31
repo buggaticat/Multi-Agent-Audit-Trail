@@ -35,10 +35,17 @@ function env(name: string): string {
 }
 
 function chatbotApiKey(): string {
+  const direct =
+    process.env.CHATBOT_API_KEY?.trim() ||
+    process.env.AUDITAGENT_CHATBOT_API_KEY?.trim() ||
+    process.env.BACKEND_CHATBOT_API_KEY?.trim() ||
+    "";
+  if (direct) return direct;
+
   return (
-    env("CHATBOT_API_KEY") ??
-    env("AUDITAGENT_CHATBOT_API_KEY") ??
-    env("BACKEND_CHATBOT_API_KEY") ??
+    env("CHATBOT_API_KEY") ||
+    env("AUDITAGENT_CHATBOT_API_KEY") ||
+    env("BACKEND_CHATBOT_API_KEY") ||
     ""
   ).trim();
 }

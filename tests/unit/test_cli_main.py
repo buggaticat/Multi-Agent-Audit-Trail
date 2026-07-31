@@ -124,6 +124,8 @@ def test_help_command_prints_cli_help(monkeypatch) -> None:
     assert "run logs" in messages[0]
     assert "init-db" in messages[0]
     assert "doctor" in messages[0]
+    assert "config" in messages[0]
+    assert "chatbot-key" in messages[0]
 
 
 def test_help_command_prints_sdk_help(monkeypatch) -> None:
@@ -135,6 +137,51 @@ def test_help_command_prints_sdk_help(monkeypatch) -> None:
     assert exit_code == 0
     assert messages
     assert "Audit Trail SDK" in messages[0]
-    assert "AuditTrailDashboardClient" in messages[0]
-    assert "wrap(client, tracer=None, cost_calculator=None, provider=None, metadata=None, model=None)" in messages[0]
-    assert "close() -> None" in messages[0]
+    assert "Public functions from `audit_trail.sdk`:" in messages[0]
+    assert "dashboard(" in messages[0]
+    assert "wrap(" in messages[0]
+    assert "help_text() -> str" in messages[0]
+    assert "AuditTrailDashboardClient" not in messages[0]
+
+
+def test_config_chatbot_key_updates_workspace_env_files(monkeypatch, tmp_path) -> None:
+    workspace = tmp_path / "repo"
+    (workspace / "backend").mkdir(parents=True)
+    (workspace / "apps" / "web").mkdir(parents=True)
+
+    root_env = workspace / ".env.local"
+    backend_env = workspace / "backend" / ".env.local"
+    web_env = workspace / "apps" / "web" / ".env.local"
+    root_env.write_text("AUDITAGENT_PROJECT_ID=default\nEXISTING=value\n", encoding="utf-8")
+    backend_env.write_text("CHATBOT_API_KEY=old-secret\n", encoding="utf-8")
+
+    messages: list[str] = []
+    monkeypatch.setattr(cli_main, "_workspace_root", lambda: workspace)
+    monkeypatch.setattr(cli_main, "_print_status", messages.append)
+
+    exit_code = cli_main.main(["config", "chatbot-key", "--value", "chat-secret"])
+
+    assert exit_code == 0
+    assert messages
+    assert "Stored CHATBOT_API_KEY" in messages[0]
+    assert "Restart the backend and web app" in messages[1]
+    assert "CHATBOT_API_KEY=chat-secret" in root_env.read_text(encoding="utf-8")
+    assert "CHATBOT_API_KEY=chat-secret" in backend_env.read_text(encoding="utf-8")
+    assert "CHATBOT_API_KEY=chat-secret" in web_env.read_text(encoding="utf-8")
+    assert "AUDITAGENT_PROJECT_ID=default" in root_env.read_text(encoding="utf-8")
+    assert "EXISTING=value" in root_env.read_text(encoding="utf-8")
+
+
+def test_config_chatbot_key_prompts_when_value_missing(monkeypatch, tmp_path) -> None:
+    workspace = tmp_path / "repo"
+    (workspace / "backend").mkdir(parents=True)
+    (workspace / "apps" / "web").mkdir(parents=True)
+
+    monkeypatch.setattr(cli_main, "_workspace_root", lambda: workspace)
+    monkeypatch.setattr(cli_main.sys, "stdin", type("TTY", (), {"isatty": lambda self: True})())
+    monkeypatch.setattr(cli_main.getpass, "getpass", lambda prompt: "prompt-secret")
+
+    exit_code = cli_main.main(["config", "chatbot-key"])
+
+    assert exit_code == 0
+    assert "CHATBOT_API_KEY=prompt-secret" in (workspace / ".env.local").read_text(encoding="utf-8")
