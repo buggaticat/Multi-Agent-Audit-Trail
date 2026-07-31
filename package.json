@@ -5,6 +5,9 @@
   "scripts": {
     "web:dev": "pnpm --filter @audit-trail/web dev",
     "web:build": "pnpm --filter @audit-trail/web build",
-    "web:typecheck": "pnpm --filter @audit-trail/web typecheck"
+    "web:typecheck": "pnpm --filter @audit-trail/web typecheck",
+    "test:backend": "python -m pytest -q",
+    "test:web": "corepack pnpm --filter @audit-trail/web test",
+    "test:e2e": "corepack pnpm --filter @audit-trail/web test:e2e"
   }
 }

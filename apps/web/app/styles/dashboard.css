@@ -1,6 +1,7 @@
 .dashboard-filters {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 7px;
   margin-bottom: 19px;
 }

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -15,6 +14,7 @@ from backend.api.observability_common import (
     _TOKEN_WINDOWS,
     _TOOL_WINDOWS,
     _TRACE_WINDOWS,
+    build_activity_window,
     build_cost_window,
     build_llm_window,
     build_token_window,
@@ -29,6 +29,7 @@ from backend.api.observability_common import (
     tool_summary_rows,
     trace_window_rows,
     utcnow,
+    period_window,
     period_start,
 )
 from database.database import get_db
@@ -40,7 +41,7 @@ router = APIRouter(tags=["dashboard"])
 @router.get("/dashboard")
 def dashboard(
     project_id: str = Query(min_length=1, max_length=128),
-    period: str = Query(default="24h", pattern="^(24h|7d|30d)$"),
+    period: str = Query(default="1d", pattern="^(1h|1d|1m|24h|7d|30d)$"),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     now = utcnow()
@@ -81,6 +82,7 @@ def dashboard(
         window: trace_window_rows(db, project_id, now - window_start, now)
         for window, (window_start, _) in _TRACE_WINDOWS.items()
     }
+    activity_bucket_size = period_window(period)[1]
 
     root_durations = [
         row[0]
@@ -97,17 +99,7 @@ def dashboard(
     trace_rows = db.query(Trace.started_at, Trace.status).filter(
         Trace.project_id == project_id, Trace.started_at >= start, Trace.started_at < now
     ).all()
-    bucket_format = "%Y-%m-%dT%H:00:00Z" if period == "24h" else "%Y-%m-%dT00:00:00Z"
-    activity: dict[str, dict[str, Any]] = defaultdict(lambda: {"traces": 0, "errors": 0})
-    for started_at, trace_status in trace_rows:
-        if started_at is None:
-            continue
-        if started_at.tzinfo is None:
-            started_at = started_at.replace(tzinfo=timezone.utc)
-        bucket = started_at.astimezone(timezone.utc).strftime(bucket_format)
-        activity[bucket]["traces"] += 1
-        if (trace_status or "").lower() in _ERROR_STATUSES:
-            activity[bucket]["errors"] += 1
+    activity = build_activity_window(trace_rows, start, now, activity_bucket_size)
 
     model_rows = (
         db.query(Span.model, func.sum(Span.cost_usd))
@@ -215,9 +207,7 @@ def dashboard(
                 "total_cost_usd": delta(current["cost"], previous["cost"]),
             },
         },
-        "activity": [
-            {"bucket": bucket, **values} for bucket, values in sorted(activity.items())
-        ],
+        "activity": activity,
         "cost_by_model": [
             {"model": model, "cost_usd": float(cost or 0)} for model, cost in model_rows
         ],

@@ -12,12 +12,15 @@ from database.db_models import Span, Trace
 
 _ERROR_STATUSES = {"error", "failed", "cancelled"}
 _RUNNING_STATUSES = {"running", "pending"}
-_PERIOD_HOURS = {"1h": 1, "24h": 24, "7d": 24 * 7, "30d": 24 * 30}
-_TOKEN_WINDOWS = {
+_PERIOD_WINDOWS = {
     "1h": (timedelta(hours=1), timedelta(minutes=5)),
     "1d": (timedelta(days=1), timedelta(hours=1)),
     "1m": (timedelta(days=30), timedelta(days=1)),
+    "24h": (timedelta(hours=24), timedelta(hours=1)),
+    "7d": (timedelta(days=7), timedelta(days=1)),
+    "30d": (timedelta(days=30), timedelta(days=1)),
 }
+_TOKEN_WINDOWS = {window: _PERIOD_WINDOWS[window] for window in ("1h", "1d", "1m")}
 _TRACE_WINDOWS = _TOKEN_WINDOWS
 _LLM_WINDOWS = _TOKEN_WINDOWS
 _TOOL_WINDOWS = _TOKEN_WINDOWS
@@ -128,8 +131,12 @@ def percentile(values: Iterable[float | None], pct: float) -> float:
     return ordered[index]
 
 
+def period_window(period: str) -> tuple[timedelta, timedelta]:
+    return _PERIOD_WINDOWS[period]
+
+
 def period_start(period: str, now: datetime | None = None) -> datetime:
-    return (now or utcnow()) - timedelta(hours=_PERIOD_HOURS[period])
+    return (now or utcnow()) - period_window(period)[0]
 
 
 def delta(current: float, previous: float) -> float | None:
@@ -457,3 +464,29 @@ def build_trace_window(
             }
         )
     return {"series": series}
+
+
+def build_activity_window(
+    rows: list[tuple[datetime | None, str | None]],
+    start: datetime,
+    end: datetime,
+    bucket_size: timedelta,
+) -> list[dict[str, Any]]:
+    buckets: dict[str, dict[str, int]] = {}
+
+    for started_at, trace_status in rows:
+        if started_at is None:
+            continue
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=timezone.utc)
+        started_at = started_at.astimezone(timezone.utc)
+        if started_at < start or started_at >= end:
+            continue
+
+        bucket_key = iso(align_bucket_start(started_at, bucket_size)) or ""
+        bucket = buckets.setdefault(bucket_key, {"traces": 0, "errors": 0})
+        bucket["traces"] += 1
+        if (trace_status or "").lower() in _ERROR_STATUSES:
+            bucket["errors"] += 1
+
+    return [{"bucket": bucket, **values} for bucket, values in sorted(buckets.items())]

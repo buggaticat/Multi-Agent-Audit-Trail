@@ -3,8 +3,6 @@
 import {
   AlertCircle,
   ArrowUpRight,
-  ChevronDown,
-  Clock3,
   Database,
   GitBranch,
   RefreshCw,
@@ -31,6 +29,8 @@ import {
   type TokenAnalyticsWindow,
   type TokenRange,
 } from "@/app/lib/audit-agent";
+
+const DASHBOARD_RANGE_VALUES: TokenRange[] = ["1h", "1d", "1m"];
 
 function ActivityChart({ data }: { data: DashboardData["activity"] }) {
   const width = 650;
@@ -88,6 +88,30 @@ function CostChart({ data }: { data: DashboardData["cost_by_model"] }) {
       ) : (
         <div className="chart-empty">No model costs recorded</div>
       )}
+    </div>
+  );
+}
+
+function DashboardRangeTabs({
+  range,
+  setRange,
+}: {
+  range: TokenRange;
+  setRange: (value: TokenRange) => void;
+}) {
+  return (
+    <div className="range-tabs" role="group" aria-label="Dashboard timeframe">
+      {DASHBOARD_RANGE_VALUES.map((value) => (
+        <button
+          key={value}
+          type="button"
+          className={range === value ? "range-tab active" : "range-tab"}
+          aria-pressed={range === value}
+          onClick={() => setRange(value)}
+        >
+          {tokenRangeLabels[value]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -655,12 +679,10 @@ function CostAndTokensCard({
   tokenData,
   costData,
   range,
-  setRange,
 }: {
   tokenData: DashboardData["token_analytics"];
   costData: DashboardData["cost_analytics"];
   range: TokenRange;
-  setRange: (value: TokenRange) => void;
 }) {
   const tokenWindow = tokenData[range];
   const costWindow = costData[range];
@@ -671,13 +693,6 @@ function CostAndTokensCard({
         <div>
           <h2>Tokens & Cost</h2>
           <p>Input, output, total tokens, and cost aggregated from the database.</p>
-        </div>
-        <div className="range-tabs">
-          {(["1h", "1d", "1m"] as TokenRange[]).map((value) => (
-            <button key={value} type="button" className={range === value ? "range-tab active" : "range-tab"} onClick={() => setRange(value)}>
-              {tokenRangeLabels[value]}
-            </button>
-          ))}
         </div>
       </div>
       <div className="token-summary">
@@ -743,11 +758,9 @@ function CostAndTokensCard({
 function TraceAnalyticsCard({
   traceData,
   range,
-  setRange,
 }: {
   traceData: DashboardData["trace_analytics"];
   range: TokenRange;
-  setRange: (value: TokenRange) => void;
 }) {
   const window = traceData[range];
   const traceSeries = window.series.map((item) => ({ bucket: item.bucket, value: item.trace_count }));
@@ -760,13 +773,6 @@ function TraceAnalyticsCard({
         <div>
           <h2>Traces</h2>
           <p>Trace count, average latency, and error rate over the selected window.</p>
-        </div>
-        <div className="range-tabs">
-          {(["1h", "1d", "1m"] as TokenRange[]).map((value) => (
-            <button key={value} type="button" className={range === value ? "range-tab active" : "range-tab"} onClick={() => setRange(value)}>
-              {tokenRangeLabels[value]}
-            </button>
-          ))}
         </div>
       </div>
       <div className="dashboard-subgrid trace-grid">
@@ -805,11 +811,9 @@ function TraceAnalyticsCard({
 function LlmAnalyticsCard({
   llmData,
   range,
-  setRange,
 }: {
   llmData: DashboardData["llm_analytics"];
   range: TokenRange;
-  setRange: (value: TokenRange) => void;
 }) {
   const window = llmData[range];
   const callSeries = window.series.map((item) => ({ bucket: item.bucket, value: item.call_count }));
@@ -821,13 +825,6 @@ function LlmAnalyticsCard({
         <div>
           <h2>LLM Calls</h2>
           <p>LLM span volume and average latency over the selected window.</p>
-        </div>
-        <div className="range-tabs">
-          {(["1h", "1d", "1m"] as TokenRange[]).map((value) => (
-            <button key={value} type="button" className={range === value ? "range-tab active" : "range-tab"} onClick={() => setRange(value)}>
-              {tokenRangeLabels[value]}
-            </button>
-          ))}
         </div>
       </div>
       <div className="llm-summary">
@@ -867,11 +864,9 @@ function LlmAnalyticsCard({
 function ToolAnalyticsCard({
   toolData,
   range,
-  setRange,
 }: {
   toolData: DashboardData["tool_analytics"];
   range: TokenRange;
-  setRange: (value: TokenRange) => void;
 }) {
   const window = toolData[range];
   const runSeries = window.series.map((item) => ({ tool_name: item.tool_name, value: item.run_count }));
@@ -884,13 +879,6 @@ function ToolAnalyticsCard({
         <div>
           <h2>Tools</h2>
           <p>Top 5 tools by run count, with error rate and average latency over the selected window.</p>
-        </div>
-        <div className="range-tabs">
-          {(["1h", "1d", "1m"] as TokenRange[]).map((value) => (
-            <button key={value} type="button" className={range === value ? "range-tab active" : "range-tab"} onClick={() => setRange(value)}>
-              {tokenRangeLabels[value]}
-            </button>
-          ))}
         </div>
       </div>
       <div className="tool-grid dashboard-subgrid">
@@ -938,14 +926,10 @@ function KpiRow({ data }: { data: DashboardData["kpis"] | undefined }) {
 }
 
 export function DashboardView({ onLogs }: { onLogs: () => void }) {
-  const [period, setPeriod] = useState("24h");
+  const [period, setPeriod] = useState<TokenRange>("1d");
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [tokenRange, setTokenRange] = useState<TokenRange>("1d");
-  const [traceRange, setTraceRange] = useState<TokenRange>("1d");
-  const [llmRange, setLlmRange] = useState<TokenRange>("1d");
-  const [toolRange, setToolRange] = useState<TokenRange>("1d");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -989,15 +973,7 @@ export function DashboardView({ onLogs }: { onLogs: () => void }) {
       </div>
 
       <div className="dashboard-filters">
-        <div className="select-wrap">
-          <Clock3 size={15} />
-          <select value={period} onChange={(event) => setPeriod(event.target.value)}>
-            <option value="24h">Last 24 hours</option>
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-          </select>
-          <ChevronDown size={14} />
-        </div>
+        <DashboardRangeTabs range={period} setRange={setPeriod} />
         {loading && <RefreshCw size={14} className="spin" />}
       </div>
 
@@ -1010,13 +986,13 @@ export function DashboardView({ onLogs }: { onLogs: () => void }) {
 
       <KpiRow data={kpi} />
 
-      <CostAndTokensCard tokenData={data?.token_analytics ?? EMPTY_TOKEN_ANALYTICS} costData={data?.cost_analytics ?? EMPTY_COST_ANALYTICS} range={tokenRange} setRange={setTokenRange} />
+      <CostAndTokensCard tokenData={data?.token_analytics ?? EMPTY_TOKEN_ANALYTICS} costData={data?.cost_analytics ?? EMPTY_COST_ANALYTICS} range={period} />
 
-      <TraceAnalyticsCard traceData={data?.trace_analytics ?? EMPTY_TRACE_ANALYTICS} range={traceRange} setRange={setTraceRange} />
+      <TraceAnalyticsCard traceData={data?.trace_analytics ?? EMPTY_TRACE_ANALYTICS} range={period} />
 
-      <LlmAnalyticsCard llmData={data?.llm_analytics ?? EMPTY_LLM_ANALYTICS} range={llmRange} setRange={setLlmRange} />
+      <LlmAnalyticsCard llmData={data?.llm_analytics ?? EMPTY_LLM_ANALYTICS} range={period} />
 
-      <ToolAnalyticsCard toolData={data?.tool_analytics ?? EMPTY_TOOL_ANALYTICS} range={toolRange} setRange={setToolRange} />
+      <ToolAnalyticsCard toolData={data?.tool_analytics ?? EMPTY_TOOL_ANALYTICS} range={period} />
 
       <div className="dashboard-grid">
         <section className="analytics-card activity-card">
