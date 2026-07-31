@@ -136,4 +136,5 @@ def test_help_command_prints_sdk_help(monkeypatch) -> None:
     assert messages
     assert "Audit Trail SDK" in messages[0]
     assert "AuditTrailDashboardClient" in messages[0]
-    assert "wrap(client)" in messages[0]
+    assert "wrap(client, tracer=None, cost_calculator=None, provider=None, metadata=None, model=None)" in messages[0]
+    assert "close() -> None" in messages[0]

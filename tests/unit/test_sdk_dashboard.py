@@ -79,7 +79,10 @@ def test_sdk_help_describes_the_public_surface() -> None:
     help_text = sdk.help()
 
     assert "Audit Trail SDK" in help_text
-    assert "wrap(client)" in help_text
-    assert "init_db(database_url=None, database_path=None)" in help_text
+    assert "wrap(client, tracer=None, cost_calculator=None, provider=None, metadata=None, model=None)" in help_text
+    assert "init_db(database_url=None, database_path=None) -> str" in help_text
     assert "AuditTrailDashboardClient" in help_text
-    assert "dashboard(...)->dict" in help_text
+    assert "close() -> None" in help_text
+    assert 'list_logs(*, period="24h", search="", event_type=None, limit=100, offset=0, project_id=None)' in help_text
+    assert 'token_analytics(*, window="1h", period="24h", project_id=None)' in help_text
+    assert "help() -> str" in help_text
