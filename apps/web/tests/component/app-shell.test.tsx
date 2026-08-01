@@ -6,7 +6,16 @@ import { TraceChatPanel } from "@/app/components/chat-panel";
 import { AppSidebar, Topbar } from "@/app/components/common";
 import { DashboardView } from "@/app/components/dashboard-view";
 import { LogsView } from "@/app/components/logs-view";
+import { exportRows } from "@/app/lib/audit-agent";
 import type { Span, TokenRange } from "@/app/lib/audit-agent";
+
+vi.mock("@/app/lib/audit-agent", async () => {
+  const actual = await vi.importActual<typeof import("@/app/lib/audit-agent")>("@/app/lib/audit-agent");
+  return {
+    ...actual,
+    exportRows: vi.fn(),
+  };
+});
 
 function createResponse(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -292,6 +301,16 @@ test("dashboard view renders chart data from the fixture payload", async () => {
   expect(screen.getAllByRole("button", { name: "1m" })).toHaveLength(1);
   expect(screen.getAllByText("search_web").length).toBeGreaterThan(0);
   expect(screen.getAllByText("Planner").length).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "Export report" }));
+  expect(screen.getByRole("button", { name: "JSON" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "CSV" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "SQLite" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+  await waitFor(() => {
+    expect(exportRows).toHaveBeenCalledWith(expect.any(Array), "csv", "auditagent-dashboard");
+  });
 
   fireEvent.click(screen.getByRole("button", { name: "1h" }));
   await waitFor(() => expect(screen.getAllByText("$0.2500").length).toBeGreaterThan(0));

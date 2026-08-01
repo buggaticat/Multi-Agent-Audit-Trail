@@ -12,14 +12,15 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { ExportMenu } from "@/app/components/export-menu";
 import {
   apiError,
-  downloadJson,
   EMPTY_COST_ANALYTICS,
   EMPTY_LLM_ANALYTICS,
   EMPTY_TOKEN_ANALYTICS,
   EMPTY_TOOL_ANALYTICS,
   EMPTY_TRACE_ANALYTICS,
+  dashboardReportRows,
   formatDuration,
   formatNumber,
   formatTokenBucketLabel,
@@ -953,6 +954,7 @@ export function DashboardView({ onLogs }: { onLogs: () => void }) {
   }, [period]);
 
   const kpi = data?.kpis;
+  const exportRows = data ? dashboardReportRows(data) : [];
 
   return (
     <>
@@ -963,9 +965,7 @@ export function DashboardView({ onLogs }: { onLogs: () => void }) {
           <p>Database-backed agent performance for the selected period.</p>
         </div>
         <div className="heading-actions">
-          <button type="button" className="secondary-button" onClick={() => data && downloadJson("auditagent-dashboard.json", data)} disabled={!data}>
-            <Database size={14} /> Export report
-          </button>
+          <ExportMenu rows={exportRows} baseName="auditagent-dashboard" label="Export report" formats={["json", "csv"]} />
           <button type="button" className="primary-button" onClick={onLogs}>
             <GitBranch size={14} /> Open logs
           </button>

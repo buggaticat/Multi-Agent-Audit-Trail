@@ -9,6 +9,7 @@ import {
   formatDelta,
   formatDuration,
   formatUtcTimestamp,
+  exportRows,
   orderSpansForWaterfall,
 } from "@/app/lib/audit-agent";
 
@@ -49,4 +50,65 @@ test("orderSpansForWaterfall keeps parents before children and preserves malform
   const ordered = orderSpansForWaterfall(spans);
   assert.deepEqual(ordered.map((span) => span.id), ["root", "child", "orphan", "cycle-a", "cycle-b"]);
   assert.ok(compareSpansOldestFirst({ id: "a", started_at: null } as any, { id: "b", started_at: null } as any) < 0);
+});
+
+test("exportRows falls back to a browser download when the save picker is unavailable", async () => {
+  const rows = [{ id: "row-1", name: "Example" }];
+  const clicked: Array<{ href: string; download: string }> = [];
+  const appended: unknown[] = [];
+  const revoked: string[] = [];
+  const originalWindow = (globalThis as typeof globalThis & { window?: unknown }).window;
+  const originalDocument = globalThis.document;
+  const originalCreateObjectURL = (URL as typeof URL & { createObjectURL?: (blob: Blob) => string }).createObjectURL;
+  const originalRevokeObjectURL = (URL as typeof URL & { revokeObjectURL?: (url: string) => void }).revokeObjectURL;
+
+  const anchor = {
+    href: "",
+    download: "",
+    style: {},
+    click() {
+      clicked.push({ href: this.href, download: this.download });
+    },
+    remove() {},
+  };
+
+  (globalThis as typeof globalThis & { window?: unknown }).window = {};
+  (globalThis as typeof globalThis & { document: unknown }).document = {
+    body: {
+      appendChild(node: unknown) {
+        appended.push(node);
+      },
+    },
+    createElement(tag: string) {
+      assert.equal(tag, "a");
+      return anchor;
+    },
+  } as Document;
+  (URL as typeof URL & { createObjectURL: (blob: Blob) => string }).createObjectURL = () => "blob:export-1";
+  (URL as typeof URL & { revokeObjectURL: (url: string) => void }).revokeObjectURL = (url: string) => {
+    revoked.push(url);
+  };
+
+  try {
+    await exportRows(rows, "json", "auditagent-logs");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    (globalThis as typeof globalThis & { window?: unknown }).window = originalWindow;
+    globalThis.document = originalDocument;
+    if (originalCreateObjectURL) {
+      (URL as typeof URL & { createObjectURL?: (blob: Blob) => string }).createObjectURL = originalCreateObjectURL;
+    } else {
+      delete (URL as typeof URL & { createObjectURL?: (blob: Blob) => string }).createObjectURL;
+    }
+    if (originalRevokeObjectURL) {
+      (URL as typeof URL & { revokeObjectURL?: (url: string) => void }).revokeObjectURL = originalRevokeObjectURL;
+    } else {
+      delete (URL as typeof URL & { revokeObjectURL?: (url: string) => void }).revokeObjectURL;
+    }
+  }
+
+  assert.equal(appended.length, 1);
+  assert.equal(clicked.length, 1);
+  assert.equal(clicked[0].download, "auditagent-logs.json");
+  assert.equal(revoked[0], "blob:export-1");
 });

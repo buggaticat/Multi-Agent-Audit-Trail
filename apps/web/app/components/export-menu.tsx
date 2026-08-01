@@ -5,16 +5,24 @@ import { useEffect, useRef, useState } from "react";
 
 import { exportRows, type ExportFormat } from "@/app/lib/audit-agent";
 
+const FORMAT_LABELS: Record<ExportFormat, string> = {
+  json: "JSON",
+  csv: "CSV",
+  sqlite: "SQLite",
+};
+
 export function ExportMenu({
   rows,
   baseName,
   label = "Download",
   compact = false,
+  formats = ["json", "csv", "sqlite"],
 }: {
   rows: Record<string, unknown>[];
   baseName: string;
   label?: string;
   compact?: boolean;
+  formats?: ExportFormat[];
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -41,6 +49,8 @@ export function ExportMenu({
     }
   };
 
+  const exportFormats = formats ?? (["json", "csv", "sqlite"] as ExportFormat[]);
+
   return (
     <div className={`export-menu${compact ? " compact" : ""}`} ref={menuRef}>
       <button
@@ -56,9 +66,11 @@ export function ExportMenu({
 
       {open && (
         <div className="export-menu-popover" role="menu">
-          <button type="button" onClick={() => void runExport("json")}>JSON</button>
-          <button type="button" onClick={() => void runExport("csv")}>CSV</button>
-          <button type="button" onClick={() => void runExport("sqlite")}>SQLite</button>
+          {exportFormats.map((format) => (
+            <button key={format} type="button" onClick={() => void runExport(format)}>
+              {FORMAT_LABELS[format]}
+            </button>
+          ))}
         </div>
       )}
     </div>

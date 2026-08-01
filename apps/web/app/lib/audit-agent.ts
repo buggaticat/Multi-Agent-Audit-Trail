@@ -107,6 +107,203 @@ export type DashboardData = {
   agents: { name: string; traces: number; error_rate: number; p95_duration_ms: number }[];
 };
 
+type DashboardExportRow = {
+  period: string | null;
+  generated_at: string | null;
+  section: string;
+  range: string | null;
+  bucket: string | null;
+  name: string | null;
+  total_traces: number | null;
+  success_rate: number | null;
+  total_cost_usd: number | null;
+  root_p95_duration_ms: number | null;
+  delta_total_traces: number | null;
+  delta_success_rate: number | null;
+  delta_total_cost_usd: number | null;
+  traces: number | null;
+  errors: number | null;
+  model: string | null;
+  cost_usd: number | null;
+  success: number | null;
+  error: number | null;
+  running: number | null;
+  trace_count: number | null;
+  avg_latency_ms: number | null;
+  error_rate: number | null;
+  call_count: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  total_tokens: number | null;
+  p95_duration_ms: number | null;
+  run_count: number | null;
+};
+
+function createDashboardExportRow(section: string, overrides: Partial<DashboardExportRow> = {}): DashboardExportRow {
+  return {
+    period: null,
+    generated_at: null,
+    section,
+    range: null,
+    bucket: null,
+    name: null,
+    total_traces: null,
+    success_rate: null,
+    total_cost_usd: null,
+    root_p95_duration_ms: null,
+    delta_total_traces: null,
+    delta_success_rate: null,
+    delta_total_cost_usd: null,
+    traces: null,
+    errors: null,
+    model: null,
+    cost_usd: null,
+    success: null,
+    error: null,
+    running: null,
+    trace_count: null,
+    avg_latency_ms: null,
+    error_rate: null,
+    call_count: null,
+    input_tokens: null,
+    output_tokens: null,
+    total_tokens: null,
+    p95_duration_ms: null,
+    run_count: null,
+    ...overrides,
+  };
+}
+
+export function dashboardReportRows(data: DashboardData): Record<string, unknown>[] {
+  const rows: DashboardExportRow[] = [
+    createDashboardExportRow("kpis", {
+      period: data.period,
+      generated_at: data.generated_at,
+      total_traces: data.kpis.total_traces,
+      success_rate: data.kpis.success_rate,
+      total_cost_usd: data.kpis.total_cost_usd,
+      root_p95_duration_ms: data.kpis.root_p95_duration_ms,
+      delta_total_traces: data.kpis.deltas.total_traces ?? null,
+      delta_success_rate: data.kpis.deltas.success_rate ?? null,
+      delta_total_cost_usd: data.kpis.deltas.total_cost_usd ?? null,
+    }),
+    createDashboardExportRow("reliability", {
+      period: data.period,
+      generated_at: data.generated_at,
+      success: data.reliability.success,
+      error: data.reliability.error,
+      running: data.reliability.running,
+    }),
+    ...data.activity.map((item) =>
+      createDashboardExportRow("activity", {
+        period: data.period,
+        generated_at: data.generated_at,
+        bucket: item.bucket,
+        traces: item.traces,
+        errors: item.errors,
+      }),
+    ),
+    ...data.cost_by_model.map((item) =>
+      createDashboardExportRow("cost_by_model", {
+        period: data.period,
+        generated_at: data.generated_at,
+        name: item.model,
+        model: item.model,
+        cost_usd: item.cost_usd,
+      }),
+    ),
+    ...data.agents.map((item) =>
+      createDashboardExportRow("agents", {
+        period: data.period,
+        generated_at: data.generated_at,
+        name: item.name,
+        traces: item.traces,
+        error_rate: item.error_rate,
+        p95_duration_ms: item.p95_duration_ms,
+      }),
+    ),
+  ];
+
+  for (const [range, window] of Object.entries(data.cost_analytics)) {
+    rows.push(
+      ...window.series.map((item) =>
+        createDashboardExportRow("cost_analytics", {
+          period: data.period,
+          generated_at: data.generated_at,
+          range,
+          bucket: item.bucket,
+          cost_usd: item.cost_usd,
+        }),
+      ),
+    );
+  }
+
+  for (const [range, window] of Object.entries(data.trace_analytics)) {
+    rows.push(
+      ...window.series.map((item) =>
+        createDashboardExportRow("trace_analytics", {
+          period: data.period,
+          generated_at: data.generated_at,
+          range,
+          bucket: item.bucket,
+          trace_count: item.trace_count,
+          avg_latency_ms: item.avg_latency_ms,
+          error_rate: item.error_rate,
+        }),
+      ),
+    );
+  }
+
+  for (const [range, window] of Object.entries(data.llm_analytics)) {
+    rows.push(
+      ...window.series.map((item) =>
+        createDashboardExportRow("llm_analytics", {
+          period: data.period,
+          generated_at: data.generated_at,
+          range,
+          bucket: item.bucket,
+          call_count: item.call_count,
+          avg_latency_ms: item.avg_latency_ms,
+        }),
+      ),
+    );
+  }
+
+  for (const [range, window] of Object.entries(data.tool_analytics)) {
+    rows.push(
+      ...window.series.map((item) =>
+        createDashboardExportRow("tool_analytics", {
+          period: data.period,
+          generated_at: data.generated_at,
+          range,
+          name: item.tool_name,
+          run_count: item.run_count,
+          error_rate: item.error_rate,
+          avg_latency_ms: item.avg_latency_ms,
+        }),
+      ),
+    );
+  }
+
+  for (const [range, window] of Object.entries(data.token_analytics)) {
+    rows.push(
+      ...window.series.map((item) =>
+        createDashboardExportRow("token_analytics", {
+          period: data.period,
+          generated_at: data.generated_at,
+          range,
+          bucket: item.bucket,
+          input_tokens: item.input_tokens,
+          output_tokens: item.output_tokens,
+          total_tokens: item.total_tokens,
+        }),
+      ),
+    );
+  }
+
+  return rows;
+}
+
 export type ChatChart = {
   title?: string;
   row_count?: number;
@@ -371,12 +568,19 @@ export function orderSpansForWaterfall(spans: Span[]) {
 }
 
 export function downloadJson(name: string, value: unknown) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
+  triggerBrowserDownload(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), name);
+}
+
+function triggerBrowserDownload(blob: Blob, suggestedName: string) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = name;
+  link.download = suggestedName;
+  link.style.display = "none";
+  document.body?.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export function humanizeKey(key: string) {
@@ -430,9 +634,7 @@ async function saveBlob(blob: Blob, suggestedName: string, handlePromise: Promis
     return;
   }
 
-  throw new Error(
-    "This browser does not support choosing a save location. Please use Chrome or Edge over HTTPS or localhost.",
-  );
+  triggerBrowserDownload(blob, suggestedName);
 }
 
 export async function exportRows(rows: Record<string, unknown>[], format: ExportFormat, baseName: string) {
