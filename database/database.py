@@ -29,7 +29,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 #   sqlite:///./auditagent.db   (dev / CI)
 DATABASE_URL: str = os.environ.get(
     "DATABASE_URL",
-    "sqlite:///./audit_tool.db",   # safe local default; swap for postgres in prod
+    "sqlite:///./audit_trail.db",   # safe local default; swap for postgres in prod
 )
 
 # connect_args is only needed for SQLite (enforces WAL / thread safety).

@@ -10,7 +10,13 @@ export function backendUrl(path: string): string {
 }
 
 export function projectId(): string {
-  return process.env.AUDITAGENT_PROJECT_ID ?? process.env.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID ?? "default";
+  return (
+    process.env.AUDIT_TRAIL_PROJECT_ID ??
+    process.env.NEXT_PUBLIC_AUDIT_TRAIL_PROJECT_ID ??
+    process.env.AUDITAGENT_PROJECT_ID ??
+    process.env.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID ??
+    "default"
+  );
 }
 
 export async function backendFetch(path: string, init?: RequestInit): Promise<Response> {

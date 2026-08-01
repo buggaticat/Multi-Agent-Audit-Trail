@@ -51,7 +51,7 @@ class ChatbotConfig:
     model_name: str = os.environ.get("CHATBOT_MODEL", "gpt-5.4-mini")
     chatbot_database_url: str = os.environ.get(
         "CHATBOT_DATABASE_URL",
-        os.environ.get("DATABASE_URL", "sqlite:///./audit_tool.db"),
+        os.environ.get("DATABASE_URL", "sqlite:///./audit_trail.db"),
     )
     sql_dialect: str | None = os.environ.get("CHATBOT_SQL_DIALECT") or None
     max_rows: int = _env_int("CHATBOT_MAX_ROWS", 200)

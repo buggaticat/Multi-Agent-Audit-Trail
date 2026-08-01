@@ -11,6 +11,8 @@ const ORIGINAL_ENV = {
   AUDITAGENT_API_URL: process.env.AUDITAGENT_API_URL,
   BACKEND_URL: process.env.BACKEND_URL,
   NEXT_PUBLIC_AUDITAGENT_API_URL: process.env.NEXT_PUBLIC_AUDITAGENT_API_URL,
+  AUDIT_TRAIL_PROJECT_ID: process.env.AUDIT_TRAIL_PROJECT_ID,
+  NEXT_PUBLIC_AUDIT_TRAIL_PROJECT_ID: process.env.NEXT_PUBLIC_AUDIT_TRAIL_PROJECT_ID,
   AUDITAGENT_PROJECT_ID: process.env.AUDITAGENT_PROJECT_ID,
   NEXT_PUBLIC_AUDITAGENT_PROJECT_ID: process.env.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID,
   CHATBOT_AUTH_KEY: process.env.CHATBOT_AUTH_KEY,
@@ -19,14 +21,25 @@ const ORIGINAL_ENV = {
 };
 
 function resetEnv() {
-  process.env.AUDITAGENT_API_URL = ORIGINAL_ENV.AUDITAGENT_API_URL;
-  process.env.BACKEND_URL = ORIGINAL_ENV.BACKEND_URL;
-  process.env.NEXT_PUBLIC_AUDITAGENT_API_URL = ORIGINAL_ENV.NEXT_PUBLIC_AUDITAGENT_API_URL;
-  process.env.AUDITAGENT_PROJECT_ID = ORIGINAL_ENV.AUDITAGENT_PROJECT_ID;
-  process.env.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID = ORIGINAL_ENV.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID;
-  process.env.CHATBOT_AUTH_KEY = ORIGINAL_ENV.CHATBOT_AUTH_KEY;
-  process.env.AUDITAGENT_CHATBOT_AUTH_KEY = ORIGINAL_ENV.AUDITAGENT_CHATBOT_AUTH_KEY;
-  process.env.BACKEND_CHATBOT_AUTH_KEY = ORIGINAL_ENV.BACKEND_CHATBOT_AUTH_KEY;
+  const restore = (key: keyof typeof ORIGINAL_ENV) => {
+    const value = ORIGINAL_ENV[key];
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  };
+
+  restore("AUDITAGENT_API_URL");
+  restore("BACKEND_URL");
+  restore("NEXT_PUBLIC_AUDITAGENT_API_URL");
+  restore("AUDIT_TRAIL_PROJECT_ID");
+  restore("NEXT_PUBLIC_AUDIT_TRAIL_PROJECT_ID");
+  restore("AUDITAGENT_PROJECT_ID");
+  restore("NEXT_PUBLIC_AUDITAGENT_PROJECT_ID");
+  restore("CHATBOT_AUTH_KEY");
+  restore("AUDITAGENT_CHATBOT_AUTH_KEY");
+  restore("BACKEND_CHATBOT_AUTH_KEY");
 }
 
 function setFetchMock(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
@@ -49,6 +62,12 @@ test("backendUrl and projectId honor environment overrides", () => {
   process.env.AUDITAGENT_PROJECT_ID = "project-x";
   assert.equal(backendUrl("/health"), "https://api.example.com/health");
   assert.equal(projectId(), "project-x");
+});
+
+test("projectId prefers AUDIT_TRAIL_PROJECT_ID when present", () => {
+  process.env.AUDIT_TRAIL_PROJECT_ID = "sdk-project";
+  process.env.AUDITAGENT_PROJECT_ID = "ui-project";
+  assert.equal(projectId(), "sdk-project");
 });
 
 test("forward and unavailable preserve the public transport shape", async () => {
@@ -96,6 +115,32 @@ test("logs and dashboard routes inject the current project id", async () => {
     assert.equal((await logsResponse.json()).ok, true);
 
     const dashboardResponse = await dashboardGET(new Request("http://localhost/api/dashboard?period=24h"));
+    assert.equal(dashboardResponse.status, 200);
+    assert.equal((await dashboardResponse.json()).ok, true);
+  } finally {
+    restoreFetch();
+  }
+});
+
+test("logs and dashboard routes accept AUDIT_TRAIL_PROJECT_ID as the project id source", async () => {
+  process.env.AUDITAGENT_API_URL = "https://api.example.com";
+  process.env.AUDIT_TRAIL_PROJECT_ID = "project-trail";
+
+  const restoreFetch = setFetchMock(async (url) => {
+    assert.match(url, /^https:\/\/api\.example\.com\/api\/(logs|dashboard)\?/);
+    assert.match(url, /project_id=project-trail/);
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+
+  try {
+    const logsResponse = await logsGET(new Request("http://localhost/api/logs"));
+    assert.equal(logsResponse.status, 200);
+    assert.equal((await logsResponse.json()).ok, true);
+
+    const dashboardResponse = await dashboardGET(new Request("http://localhost/api/dashboard"));
     assert.equal(dashboardResponse.status, 200);
     assert.equal((await dashboardResponse.json()).ok, true);
   } finally {

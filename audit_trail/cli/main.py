@@ -153,6 +153,7 @@ def _backend_environment(args: argparse.Namespace, *, host: str, port: int) -> d
     env["AUDITAGENT_PROJECT_ID"] = project_id
     env["AUDIT_TRAIL_PROJECT_ID"] = project_id
     env["AUDITAGENT_API_URL"] = _backend_url(host, port)
+    env["NEXT_PUBLIC_AUDIT_TRAIL_PROJECT_ID"] = project_id
     env["NEXT_PUBLIC_AUDITAGENT_PROJECT_ID"] = project_id
     return env
 

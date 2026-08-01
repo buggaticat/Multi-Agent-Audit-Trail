@@ -73,6 +73,7 @@ def test_run_logs_starts_backend_and_webapp(monkeypatch) -> None:
     assert captured["webapp_cwd"] == cli_main.ROOT
     assert captured["webapp_env"]["AUDITAGENT_API_URL"] == "http://localhost:3001"
     assert captured["webapp_env"]["AUDITAGENT_PROJECT_ID"] == "default"
+    assert captured["webapp_env"]["NEXT_PUBLIC_AUDIT_TRAIL_PROJECT_ID"] == "default"
     assert captured["webapp_env"]["NEXT_PUBLIC_AUDITAGENT_PROJECT_ID"] == "default"
     assert fake_process.terminated is True
 
