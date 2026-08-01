@@ -58,14 +58,24 @@ CLI_HELP_TEXT = dedent(
             0 on success, 1 on failure.
 
       audit_trail config chatbot-key [--value VALUE]
-          Store the shared chatbot API key in the workspace-local env files.
+          Store the chatbot LLM key in the backend env files.
           Takes:
             --value VALUE  Write the key without prompting.
           Returns:
             0 on success, 1 on failure.
           Notes:
-            This updates the root, backend, and web .env.local files so the CLI,
-            backend, and Next.js proxy all read the same key.
+            This writes CHATBOT_API_KEY for the backend model client. Set this
+            when the chatbot should be able to talk to the LLM provider.
+
+      audit_trail config chatbot-auth-key [--value VALUE]
+          Store the optional chatbot auth key in the workspace-local env files.
+          Takes:
+            --value VALUE  Write the key without prompting.
+          Returns:
+            0 on success, 1 on failure.
+          Notes:
+            This writes CHATBOT_AUTH_KEY so the backend and Next.js proxy can
+            require a bearer token. If it is unset, chatbot auth is skipped.
 
       audit_trail help [cli|sdk]
           Show this CLI help or the SDK help text.

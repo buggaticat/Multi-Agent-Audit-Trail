@@ -34,18 +34,18 @@ function env(name: string): string {
   return "";
 }
 
-function chatbotApiKey(): string {
+function chatbotAuthKey(): string {
   const direct =
-    process.env.CHATBOT_API_KEY?.trim() ||
-    process.env.AUDITAGENT_CHATBOT_API_KEY?.trim() ||
-    process.env.BACKEND_CHATBOT_API_KEY?.trim() ||
+    process.env.CHATBOT_AUTH_KEY?.trim() ||
+    process.env.AUDITAGENT_CHATBOT_AUTH_KEY?.trim() ||
+    process.env.BACKEND_CHATBOT_AUTH_KEY?.trim() ||
     "";
   if (direct) return direct;
 
   return (
-    env("CHATBOT_API_KEY") ||
-    env("AUDITAGENT_CHATBOT_API_KEY") ||
-    env("BACKEND_CHATBOT_API_KEY") ||
+    env("CHATBOT_AUTH_KEY") ||
+    env("AUDITAGENT_CHATBOT_AUTH_KEY") ||
+    env("BACKEND_CHATBOT_AUTH_KEY") ||
     ""
   ).trim();
 }
@@ -62,17 +62,10 @@ export async function POST(request: Request): Promise<Response> {
   }
   const payload = { ...(body as Record<string, unknown>), project_id: projectId() };
   const headers: Record<string, string> = { "content-type": "application/json" };
-  const apiKey = chatbotApiKey();
-  if (!apiKey) {
-    return Response.json(
-      {
-        detail:
-          "Chatbot authentication is not configured on the Next.js server. Set CHATBOT_API_KEY (or AUDITAGENT_CHATBOT_API_KEY) and restart the web process.",
-      },
-      { status: 503 },
-    );
+  const authKey = chatbotAuthKey();
+  if (authKey) {
+    headers.authorization = `Bearer ${authKey}`;
   }
-  headers.authorization = `Bearer ${apiKey}`;
   try {
     return forward(
       await backendFetch("/api/chat/query", {
@@ -96,17 +89,10 @@ export async function GET(request: Request): Promise<Response> {
   const params = new URLSearchParams(url.searchParams);
   params.set("project_id", projectId());
   const headers: Record<string, string> = {};
-  const apiKey = chatbotApiKey();
-  if (!apiKey) {
-    return Response.json(
-      {
-        detail:
-          "Chatbot authentication is not configured on the Next.js server. Set CHATBOT_API_KEY (or AUDITAGENT_CHATBOT_API_KEY) and restart the web process.",
-      },
-      { status: 503 },
-    );
+  const authKey = chatbotAuthKey();
+  if (authKey) {
+    headers.authorization = `Bearer ${authKey}`;
   }
-  headers.authorization = `Bearer ${apiKey}`;
   try {
     return forward(
       await backendFetch(`/api/chat/history?${params.toString()}`, {

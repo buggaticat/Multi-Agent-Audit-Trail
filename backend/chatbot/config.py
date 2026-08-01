@@ -60,11 +60,10 @@ class ChatbotConfig:
     model_timeout_seconds: int = _env_int("CHATBOT_MODEL_TIMEOUT_SECONDS", 90)
     sql_timeout_seconds: int = _env_int("CHATBOT_SQL_TIMEOUT_SECONDS", 15)
     max_cell_chars: int = _env_int("CHATBOT_MAX_CELL_CHARS", 4_000)
-    auth_required: bool = _env_bool("CHATBOT_AUTH_REQUIRED", True)
     # Development-only: record this chatbot's own execution in the trace DB.
     trace_self: bool = _env_bool("CHATBOT_TRACE_SELF", False)
-    openai_api_key: str = os.environ.get("OPENAI_API_KEY", "")
-    shared_api_key: str = os.environ.get("CHATBOT_API_KEY", "")
+    chatbot_llm_api_key: str = os.environ.get("CHATBOT_API_KEY", "")
+    chatbot_auth_key: str = os.environ.get("CHATBOT_AUTH_KEY", "")
     checkpoint_path: str = os.environ.get(
         "CHATBOT_CHECKPOINT_PATH",
         str(Path(".chatbot_checkpoints.sqlite").resolve()),

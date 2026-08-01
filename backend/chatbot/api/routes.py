@@ -73,17 +73,12 @@ def _bearer_token(request: Request) -> str:
 
 
 def _authorize(request: Request) -> None:
-    if not config.auth_required:
-        return
-    expected = config.shared_api_key
+    expected = config.chatbot_auth_key
     if not expected:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Chatbot authentication is not configured.",
-        )
+        return
     supplied = _bearer_token(request)
     if not supplied or not hmac.compare_digest(supplied.encode(), expected.encode()):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid chatbot API key.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid chatbot auth key.")
 
 
 def _scoped_thread_id(project_id: str, thread_id: str) -> str:

@@ -99,13 +99,13 @@ TOOLS = [query_logs_spec, create_chart_spec, extract_logs_spec, describe_schema_
 
 
 def _default_model() -> BaseChatModel:
-    if not config.openai_api_key:
+    if not config.chatbot_llm_api_key:
         raise RuntimeError(
-            "Missing OpenAI credentials. Set OPENAI_API_KEY before starting the chatbot."
+            "Missing chatbot LLM credentials. Set CHATBOT_API_KEY before starting the chatbot."
         )
     return ChatOpenAI(
         model=config.model_name,
-        api_key=config.openai_api_key,
+        api_key=config.chatbot_llm_api_key,
         use_responses_api=True,
         timeout=config.model_timeout_seconds,
         max_retries=2,

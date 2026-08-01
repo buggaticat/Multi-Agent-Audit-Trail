@@ -13,9 +13,9 @@ const ORIGINAL_ENV = {
   NEXT_PUBLIC_AUDITAGENT_API_URL: process.env.NEXT_PUBLIC_AUDITAGENT_API_URL,
   AUDITAGENT_PROJECT_ID: process.env.AUDITAGENT_PROJECT_ID,
   NEXT_PUBLIC_AUDITAGENT_PROJECT_ID: process.env.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID,
-  CHATBOT_API_KEY: process.env.CHATBOT_API_KEY,
-  AUDITAGENT_CHATBOT_API_KEY: process.env.AUDITAGENT_CHATBOT_API_KEY,
-  BACKEND_CHATBOT_API_KEY: process.env.BACKEND_CHATBOT_API_KEY,
+  CHATBOT_AUTH_KEY: process.env.CHATBOT_AUTH_KEY,
+  AUDITAGENT_CHATBOT_AUTH_KEY: process.env.AUDITAGENT_CHATBOT_AUTH_KEY,
+  BACKEND_CHATBOT_AUTH_KEY: process.env.BACKEND_CHATBOT_AUTH_KEY,
 };
 
 function resetEnv() {
@@ -24,9 +24,9 @@ function resetEnv() {
   process.env.NEXT_PUBLIC_AUDITAGENT_API_URL = ORIGINAL_ENV.NEXT_PUBLIC_AUDITAGENT_API_URL;
   process.env.AUDITAGENT_PROJECT_ID = ORIGINAL_ENV.AUDITAGENT_PROJECT_ID;
   process.env.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID = ORIGINAL_ENV.NEXT_PUBLIC_AUDITAGENT_PROJECT_ID;
-  process.env.CHATBOT_API_KEY = ORIGINAL_ENV.CHATBOT_API_KEY;
-  process.env.AUDITAGENT_CHATBOT_API_KEY = ORIGINAL_ENV.AUDITAGENT_CHATBOT_API_KEY;
-  process.env.BACKEND_CHATBOT_API_KEY = ORIGINAL_ENV.BACKEND_CHATBOT_API_KEY;
+  process.env.CHATBOT_AUTH_KEY = ORIGINAL_ENV.CHATBOT_AUTH_KEY;
+  process.env.AUDITAGENT_CHATBOT_AUTH_KEY = ORIGINAL_ENV.AUDITAGENT_CHATBOT_AUTH_KEY;
+  process.env.BACKEND_CHATBOT_AUTH_KEY = ORIGINAL_ENV.BACKEND_CHATBOT_AUTH_KEY;
 }
 
 function setFetchMock(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
@@ -103,10 +103,10 @@ test("logs and dashboard routes inject the current project id", async () => {
   }
 });
 
-test("chat routes require auth configuration and forward project-scoped payloads", async () => {
+test("chat routes forward project-scoped payloads and optional auth", async () => {
   process.env.AUDITAGENT_API_URL = "https://api.example.com";
   process.env.AUDITAGENT_PROJECT_ID = "project-123";
-  process.env.CHATBOT_API_KEY = "chat-secret";
+  process.env.CHATBOT_AUTH_KEY = "chat-secret";
 
   const restoreFetch = setFetchMock(async (url, init) => {
     if (url.endsWith("/api/chat/query")) {
@@ -154,11 +154,46 @@ test("chat routes require auth configuration and forward project-scoped payloads
   }
 });
 
+test("chat routes still work when auth is not configured", async () => {
+  process.env.AUDITAGENT_API_URL = "https://api.example.com";
+  process.env.AUDITAGENT_PROJECT_ID = "project-123";
+  process.env.CHATBOT_AUTH_KEY = "";
+  process.env.AUDITAGENT_CHATBOT_AUTH_KEY = "";
+  process.env.BACKEND_CHATBOT_AUTH_KEY = "";
+
+  const restoreFetch = setFetchMock(async (url, init) => {
+    if (!url.endsWith("/api/chat/query")) {
+      throw new Error(`Unexpected backend request: ${url}`);
+    }
+
+    assert.equal((init?.headers as Record<string, string>).authorization, undefined);
+    const payload = JSON.parse(String(init?.body));
+    assert.deepEqual(payload.project_id, "project-123");
+    return new Response(JSON.stringify({ answer: "ok" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+
+  try {
+    const postResponse = await chatPOST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ thread_id: "thread-1", message: "Hello" }),
+      }),
+    );
+    assert.equal(postResponse.status, 200);
+    assert.equal((await postResponse.json()).answer, "ok");
+  } finally {
+    restoreFetch();
+  }
+});
+
 test("chat routes accept the documented fallback chatbot auth env vars", async () => {
   process.env.AUDITAGENT_API_URL = "https://api.example.com";
   process.env.AUDITAGENT_PROJECT_ID = "project-123";
-  process.env.CHATBOT_API_KEY = "";
-  process.env.AUDITAGENT_CHATBOT_API_KEY = "fallback-secret";
+  process.env.CHATBOT_AUTH_KEY = "";
+  process.env.AUDITAGENT_CHATBOT_AUTH_KEY = "fallback-secret";
 
   const restoreFetch = setFetchMock(async (url, init) => {
     if (!url.endsWith("/api/chat/query")) {
@@ -189,7 +224,7 @@ test("chat routes accept the documented fallback chatbot auth env vars", async (
 });
 
 test("chat route returns validation errors before calling the backend", async () => {
-  process.env.CHATBOT_API_KEY = "chat-secret";
+  process.env.CHATBOT_AUTH_KEY = "chat-secret";
   const missingThread = await chatHistoryGET(new Request("http://localhost/api/chat", { method: "GET" }));
   assert.equal(missingThread.status, 400);
   assert.equal((await missingThread.json()).detail, "A thread_id query parameter is required.");

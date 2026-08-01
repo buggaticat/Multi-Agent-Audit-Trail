@@ -19,7 +19,8 @@ from .help import help_text
 from .db import database_url_from_path, init_database
 
 ROOT = Path(__file__).resolve().parents[2]
-_CHATBOT_ENV_KEY = "CHATBOT_API_KEY"
+_CHATBOT_LLM_ENV_KEY = "CHATBOT_API_KEY"
+_CHATBOT_AUTH_ENV_KEY = "CHATBOT_AUTH_KEY"
 _WORKSPACE_ENV_RELATIVE_PATHS = (
     Path(".env.local"),
     Path("backend") / ".env.local",
@@ -74,9 +75,18 @@ def _build_parser() -> argparse.ArgumentParser:
     config_subparsers = config_parser.add_subparsers(dest="config_command", required=True)
     chatbot_key_parser = config_subparsers.add_parser(
         "chatbot-key",
-        help="Store the shared chatbot API key in the workspace env files.",
+        help="Store the chatbot LLM key in the backend env files.",
     )
     chatbot_key_parser.add_argument(
+        "--value",
+        default=None,
+        help="Write this key without prompting. Useful for automation.",
+    )
+    chatbot_auth_parser = config_subparsers.add_parser(
+        "chatbot-auth-key",
+        help="Store the optional chatbot auth key in the workspace env files.",
+    )
+    chatbot_auth_parser.add_argument(
         "--value",
         default=None,
         help="Write this key without prompting. Useful for automation.",
@@ -153,6 +163,12 @@ def _workspace_env_paths(workspace_root: Path) -> list[Path]:
     return [workspace_root / relative_path for relative_path in _WORKSPACE_ENV_RELATIVE_PATHS]
 
 
+def _workspace_backend_env_paths(workspace_root: Path) -> list[Path]:
+    """Return the env files used by the backend runtime."""
+
+    return [workspace_root / relative_path for relative_path in _WORKSPACE_ENV_RELATIVE_PATHS[:2]]
+
+
 def _upsert_env_value(path: Path, key: str, value: str) -> None:
     """Write or replace one env assignment without disturbing other lines."""
 
@@ -180,14 +196,21 @@ def _upsert_env_value(path: Path, key: str, value: str) -> None:
     path.write_text("\n".join(updated_lines) + "\n", encoding="utf-8")
 
 
-def _resolve_chatbot_key(args: argparse.Namespace) -> str:
-    """Return the chatbot API key from CLI input or a secure terminal prompt."""
+def _resolve_secret_key(args: argparse.Namespace, prompt_label: str) -> str:
+    """Return a secret from CLI input or a secure terminal prompt."""
 
     if args.value is not None:
         return args.value.strip()
     if not sys.stdin.isatty():
-        raise RuntimeError("No terminal is available. Pass --value to configure the chatbot API key non-interactively.")
-    return getpass.getpass("Enter chatbot API key: ").strip()
+        raise RuntimeError(f"No terminal is available. Pass --value to configure the {prompt_label} non-interactively.")
+    return getpass.getpass(f"Enter {prompt_label}: ").strip()
+
+
+def _persist_env_key(paths: list[Path], key: str, value: str) -> None:
+    """Write one secret to the requested env files."""
+
+    for path in paths:
+        _upsert_env_value(path, key, value)
 
 
 def _print_status(message: str) -> None:
@@ -350,20 +373,40 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_config_chatbot_key(args: argparse.Namespace) -> int:
-    """Persist the chatbot API key in the workspace-local env files."""
+    """Persist the chatbot LLM key in the backend env files."""
 
-    key = _resolve_chatbot_key(args)
+    key = _resolve_secret_key(args, "chatbot LLM API key")
     if not key:
-        _print_status("Chatbot API key cannot be empty.")
+        _print_status("Chatbot LLM API key cannot be empty.")
+        return 1
+
+    workspace_root = _workspace_root()
+    env_paths = _workspace_backend_env_paths(workspace_root)
+    _persist_env_key(env_paths, _CHATBOT_LLM_ENV_KEY, key)
+
+    _print_status(
+        "Stored CHATBOT_API_KEY in "
+        + ", ".join(str(path.relative_to(workspace_root).as_posix()) for path in env_paths)
+        + "."
+    )
+    _print_status("Restart the backend so it picks up the new key.")
+    return 0
+
+
+def _cmd_config_chatbot_auth_key(args: argparse.Namespace) -> int:
+    """Persist the optional chatbot auth key in the workspace-local env files."""
+
+    key = _resolve_secret_key(args, "chatbot auth key")
+    if not key:
+        _print_status("Chatbot auth key cannot be empty.")
         return 1
 
     workspace_root = _workspace_root()
     env_paths = _workspace_env_paths(workspace_root)
-    for path in env_paths:
-        _upsert_env_value(path, _CHATBOT_ENV_KEY, key)
+    _persist_env_key(env_paths, _CHATBOT_AUTH_ENV_KEY, key)
 
     _print_status(
-        "Stored CHATBOT_API_KEY in "
+        "Stored CHATBOT_AUTH_KEY in "
         + ", ".join(str(path.relative_to(workspace_root).as_posix()) for path in env_paths)
         + "."
     )
@@ -393,6 +436,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_doctor(args)
         if args.command == "config" and args.config_command == "chatbot-key":
             return _cmd_config_chatbot_key(args)
+        if args.command == "config" and args.config_command == "chatbot-auth-key":
+            return _cmd_config_chatbot_auth_key(args)
         if args.command == "help":
             return _cmd_help(args)
 

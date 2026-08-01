@@ -27,11 +27,12 @@ AUDITAGENT_PROJECT_ID=default
 ```
 
 From the repository root, run `audit_trail config chatbot-key` to write the
-shared chatbot key into the workspace-local `.env.local` files. The Next.js
-proxy and backend already read that secret from disk, so it never needs to be
-checked into the repo or exposed to the browser.
+chatbot LLM key into the backend-facing `.env.local` files. The backend reads
+`CHATBOT_API_KEY` from disk, so it never needs to be checked into the repo or
+exposed to the browser.
 
-If your environment manager uses a different server-only name, `AUDITAGENT_CHATBOT_API_KEY`
-and `BACKEND_CHATBOT_API_KEY` are also accepted by the Next.js proxy. The FastAPI
-process still needs the database, OpenAI, chatbot, and ingestion variables
+If you want bearer-token protection on the chatbot routes, use
+`audit_trail config chatbot-auth-key` and the Next.js proxy will accept
+`AUDITAGENT_CHATBOT_AUTH_KEY` and `BACKEND_CHATBOT_AUTH_KEY`. The FastAPI
+process still needs the database, chatbot, and ingestion variables
 documented in the repository setup docs.

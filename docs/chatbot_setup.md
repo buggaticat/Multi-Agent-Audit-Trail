@@ -8,30 +8,34 @@ tool calls in one graph round run concurrently; Plotly rendering is moved off th
 ## Local setup
 
 1. Install dependencies: `python -m pip install -r requirements.txt`
-2. Configure the shared chatbot key from the terminal:
+2. Configure the chatbot LLM key from the terminal:
 
    ```powershell
    audit_trail config chatbot-key
    ```
 
-   Use `--value` if you want to supply the key non-interactively.
-3. Set `OPENAI_API_KEY` separately for the backend process:
+   Use `--value` if you want to supply the key non-interactively. This writes
+   `CHATBOT_API_KEY`, which the backend uses for the LLM client.
+3. Optionally set a chatbot auth key if you want bearer-token protection on
+   the chatbot routes:
 
    ```powershell
-   $env:OPENAI_API_KEY = "sk-proj-..."
+   audit_trail config chatbot-auth-key
    ```
 
-   You can also store it in the workspace `.env.local` files if you prefer.
+   This writes `CHATBOT_AUTH_KEY`. If you skip this step, the chatbot routes
+   are open and do not require auth.
 4. Start (or restart) the API after changing environment variables:
    `uvicorn backend.main:app --reload`
 5. Install web dependencies from the repository root: `pnpm install`
 6. Start the UI in another terminal: `pnpm --filter @audit-trail/web dev`
 
-The CLI writes `CHATBOT_API_KEY` into the workspace-local `.env.local` files, so the
-Next.js proxy and backend read the same secret without shipping it to the browser.
-If your deployment prefers a server-only name, the Next.js proxy also accepts
-`AUDITAGENT_CHATBOT_API_KEY` and `BACKEND_CHATBOT_API_KEY`. Set `AUDITAGENT_API_URL`
-on the Next.js server to the FastAPI origin.
+The CLI writes `CHATBOT_API_KEY` into the backend-facing `.env.local` files, so
+the backend can load the model key from disk.
+
+If you set `CHATBOT_AUTH_KEY`, the Next.js proxy also accepts
+`AUDITAGENT_CHATBOT_AUTH_KEY` and `BACKEND_CHATBOT_AUTH_KEY`. Set
+`AUDITAGENT_API_URL` on the Next.js server to the FastAPI origin.
 
 ## Security model
 
