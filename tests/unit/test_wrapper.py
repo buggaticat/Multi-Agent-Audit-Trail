@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from audit_trail import sdk
 from backend.logging_core.tracer import Tracer
 from backend.logging_core.wrapper import wrap
 
@@ -165,3 +166,26 @@ def test_wrap_intercepts_anthropic_sync_and_streaming_calls():
     assert "anthropic.messages.create" in names
     assert names.count("anthropic.messages.stream") == 2
     assert names.count("tool_use") == 2
+
+
+def test_sdk_wrap_persists_to_configured_local_database(monkeypatch, tmp_path) -> None:
+    database_path = tmp_path / "audit_trail.db"
+    database_url = f"sqlite:///{database_path.as_posix()}"
+    project_id = "sdk-wrap-project"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("AUDIT_TRAIL_PROJECT_ID", project_id)
+
+    tracer = Tracer()
+    client = SimpleNamespace(responses=_OpenAIResponses())
+    sdk.wrap(client, tracer=tracer, provider="openai")
+
+    client.responses.create(model="gpt-test", input="sync")
+
+    payload = sdk.list_logs(
+        project_id=project_id,
+        database_path=database_path,
+        period="all",
+    )
+    assert payload["total"] == 2
+    assert payload["trace_count"] == 1
+    assert {item["name"] for item in payload["items"]} == {"openai.responses.create", "message"}

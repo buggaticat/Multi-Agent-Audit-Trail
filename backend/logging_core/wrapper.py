@@ -134,8 +134,6 @@ def wrap(
     tracer: Optional[Tracer] = None,
     cost_calculator: Optional[Callable[..., Optional[float]]] = None,
     provider: Optional[str] = None,
-    metadata: Optional[dict[str, Any]] = None,
-    model: Optional[str] = None,
 ) -> Any:
     """Instrument a client in place and return it.
 

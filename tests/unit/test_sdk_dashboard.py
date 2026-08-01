@@ -106,9 +106,12 @@ def test_sdk_help_describes_the_public_surface() -> None:
         "total_traces(",
         "trace_analytics(",
         "trace_count(",
-        "wrap(",
+        "wrap(client, tracer=None, cost_calculator=None, provider=None)",
     ]:
         assert fragment in help_text
+    assert "automatically writes completed spans" in help_text
+    assert "metadata=None" not in help_text
+    assert "model=None" not in help_text
     assert "AuditTrailDashboardClient" not in help_text
     assert "AuditAgentClientContext" not in help_text
     assert "AuditTrailClientContext" not in help_text

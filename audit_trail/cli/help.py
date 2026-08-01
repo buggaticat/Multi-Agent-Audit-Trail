@@ -18,30 +18,41 @@ CLI_HELP_TEXT = dedent(
           Shortcut for a local SQLite database path.
       --project-id ID
           Override the project id used by the command.
+      These flags may be placed before the subcommand or on supported
+      subcommands such as `init-db`, `doctor`, and `run logs`.
 
     Commands:
-      audit_trail run logs [--host HOST] [--port PORT]
+      audit_trail run logs [--host HOST] [--port PORT] [--database-path PATH] [--project-id ID]
           Start the backend and local web app together.
           Takes:
             --host HOST  Host for the backend process. Defaults to the CLI config.
             --port PORT  Port for the backend process. Defaults to the CLI config.
+            --database-url URL  Optional database URL override.
+            --database-path PATH  Optional local SQLite database path.
+            --project-id ID  Optional project id override.
           Returns:
             Exit code from the web app process.
           Notes:
             This command sets the runtime env needed by the web app and waits for
-            the backend /health endpoint before starting the web app.
+            the backend /health endpoint before starting the web app. It starts
+            the web app through Corepack/Pnpm when available.
 
-      audit_trail init-db [--quiet]
+      audit_trail init-db [--quiet] [--database-path PATH]
           Create or migrate the local database schema.
           Takes:
             --quiet  Suppress the success message.
+            --database-url URL  Optional database URL override.
+            --database-path PATH  Optional local SQLite database path.
           Returns:
             0 on success, 1 on failure.
 
-      audit_trail doctor [--quiet]
+      audit_trail doctor [--quiet] [--database-path PATH] [--project-id ID]
           Check the local database wiring and resolved URLs.
           Takes:
             --quiet  Suppress the status summary.
+            --database-url URL  Optional database URL override.
+            --database-path PATH  Optional local SQLite database path.
+            --project-id ID  Optional project id override.
           Returns:
             0 on success, 1 on failure.
 

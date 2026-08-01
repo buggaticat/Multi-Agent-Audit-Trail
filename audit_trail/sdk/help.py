@@ -144,16 +144,14 @@ _FUNCTION_DOCS: list[tuple[str, tuple[str, ...], str]] = [
         "Alias for `total_traces(...)`; returns the same int.",
     ),
     (
-        'wrap(client, tracer=None, cost_calculator=None, provider=None, metadata=None, model=None) -> Any',
+        'wrap(client, tracer=None, cost_calculator=None, provider=None) -> Any',
         (
             "`client`: Supported OpenAI or Anthropic client instance.",
             "`tracer`: Optional `Tracer` instance.",
             "`cost_calculator`: Optional callable that returns a float cost or `None`.",
             "`provider`: Optional provider override, `openai` or `anthropic`.",
-            "`metadata`: Optional wrapper metadata.",
-            "`model`: Optional model label.",
         ),
-        "The same client object, instrumented in place.",
+        "The same client object, instrumented in place and wired to local persistence when no sender is configured.",
     ),
 ]
 
@@ -161,6 +159,12 @@ _FUNCTION_DOCS: list[tuple[str, tuple[str, ...], str]] = [
 def _render_help_text() -> str:
     lines: list[str] = [
         "Audit Trail SDK",
+        "",
+        "Logging:",
+        "  `wrap(...)` instruments supported OpenAI and Anthropic clients and",
+        "  automatically writes completed spans to the configured local database.",
+        "  It uses `DATABASE_URL` and `AUDIT_TRAIL_PROJECT_ID` when present,",
+        "  otherwise `sqlite:///./audit_trail.db` and project `default`.",
         "",
         "Public functions from `audit_trail.sdk`:",
     ]

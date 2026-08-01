@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -54,15 +55,19 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     run_parser = subparsers.add_parser("run", help="Run the local website.")
+    _add_runtime_flags(run_parser)
     run_subparsers = run_parser.add_subparsers(dest="run_command", required=True)
     logs_parser = run_subparsers.add_parser("logs", help="Start the backend and web app for the local website.")
+    _add_runtime_flags(logs_parser)
     logs_parser.add_argument("--host", default=None, help="Host to bind the backend to.")
     logs_parser.add_argument("--port", type=int, default=None, help="Port to bind the backend to.")
 
     init_parser = subparsers.add_parser("init-db", help="Create or migrate the local database.")
+    _add_runtime_flags(init_parser)
     init_parser.add_argument("--quiet", action="store_true", help="Suppress the confirmation message.")
 
     doctor_parser = subparsers.add_parser("doctor", help="Check the local environment and database wiring.")
+    _add_runtime_flags(doctor_parser)
     doctor_parser.add_argument("--quiet", action="store_true", help="Suppress the status summary.")
 
     config_parser = subparsers.add_parser("config", help="Configure local secrets for this workspace.")
@@ -81,6 +86,26 @@ def _build_parser() -> argparse.ArgumentParser:
     help_parser.add_argument("topic", nargs="?", choices=("cli", "sdk"), default="cli", help="Help topic to show.")
 
     return parser
+
+
+def _add_runtime_flags(parser: argparse.ArgumentParser) -> None:
+    """Add runtime flags to subcommands without overriding top-level values."""
+
+    parser.add_argument(
+        "--database-url",
+        default=argparse.SUPPRESS,
+        help="Override the database URL for this invocation.",
+    )
+    parser.add_argument(
+        "--database-path",
+        default=argparse.SUPPRESS,
+        help="Shortcut for a SQLite database file path.",
+    )
+    parser.add_argument(
+        "--project-id",
+        default=argparse.SUPPRESS,
+        help="Override the default project id for this invocation.",
+    )
 
 
 def _resolved_database_url(args: argparse.Namespace) -> str:
@@ -190,6 +215,19 @@ def _wait_for_backend(
     return False, "The backend did not become ready in time."
 
 
+def _pnpm_command() -> list[str]:
+    """Return a package-manager command that avoids PowerShell shim issues."""
+
+    corepack = shutil.which("corepack.cmd") if os.name == "nt" else None
+    corepack = corepack or shutil.which("corepack")
+    if corepack:
+        return [corepack, "pnpm"]
+
+    pnpm = shutil.which("pnpm.cmd") if os.name == "nt" else None
+    pnpm = pnpm or shutil.which("pnpm")
+    return [pnpm or "pnpm"]
+
+
 def _run_logs(args: argparse.Namespace) -> int:
     """Start the backend and web app for the local website."""
 
@@ -229,12 +267,12 @@ def _run_logs(args: argparse.Namespace) -> int:
         _print_status(f"Backend ready at {backend_url}")
         _print_status("Starting the local web app.")
 
-        webapp_cmd = ["pnpm", "--filter", "@audit-trail/web", "run", "dev"]
+        webapp_cmd = [*_pnpm_command(), "--filter", "@audit-trail/web", "run", "dev"]
         webapp_kwargs: dict[str, object] = {"cwd": workspace_root, "env": env}
         completed = subprocess.run(webapp_cmd, check=False, **webapp_kwargs)
         return completed.returncode
     except FileNotFoundError:
-        _print_status("pnpm was not found. Install Node.js and pnpm, or run the web app with pnpm directly.")
+        _print_status("Corepack/Pnpm was not found. Install Node.js and pnpm, or run the web app with pnpm directly.")
         return 1
     except RuntimeError as exc:
         _print_status(str(exc))

@@ -42,6 +42,7 @@ def test_run_logs_starts_backend_and_webapp(monkeypatch) -> None:
 
     monkeypatch.setattr(cli_main.subprocess, "Popen", fake_popen)
     monkeypatch.setattr(cli_main.subprocess, "run", fake_run)
+    monkeypatch.setattr(cli_main, "_pnpm_command", lambda: ["corepack", "pnpm"])
     monkeypatch.setattr(cli_main, "_wait_for_backend", lambda _url, _backend_process=None, **_kwargs: (True, None))
     monkeypatch.setattr(
         cli_main,
@@ -67,7 +68,7 @@ def test_run_logs_starts_backend_and_webapp(monkeypatch) -> None:
     assert captured["backend_command"][4:] == ["--host", "0.0.0.0", "--port", "3001"]
     assert captured["backend_cwd"] == cli_main.ROOT
     assert captured["backend_env"]["AUDITAGENT_API_URL"] == "http://localhost:3001"
-    assert captured["webapp_command"] == ["pnpm", "--filter", "@audit-trail/web", "run", "dev"]
+    assert captured["webapp_command"] == ["corepack", "pnpm", "--filter", "@audit-trail/web", "run", "dev"]
     assert captured["webapp_cwd"] == cli_main.ROOT
     assert captured["webapp_env"]["AUDITAGENT_API_URL"] == "http://localhost:3001"
     assert captured["webapp_env"]["AUDITAGENT_PROJECT_ID"] == "default"
@@ -110,6 +111,23 @@ def test_run_logs_reports_backend_exit_before_ready(monkeypatch) -> None:
     assert exit_code == 1
     assert "backend_command" in captured
     assert fake_process.terminated is True
+
+
+def test_database_flags_work_after_subcommands(monkeypatch) -> None:
+    calls: list[dict[str, object]] = []
+
+    def fake_init_database(**kwargs):
+        calls.append(kwargs)
+        return "sqlite:///tmp.db"
+
+    monkeypatch.setattr(cli_main, "init_database", fake_init_database)
+    monkeypatch.setattr(cli_main, "_print_status", lambda _message: None)
+
+    assert cli_main.main(["init-db", "--database-path", "tmp.db"]) == 0
+    assert cli_main.main(["doctor", "--database-path", "doctor.db", "--project-id", "project-a", "--quiet"]) == 0
+
+    assert calls[0]["database_path"] == "tmp.db"
+    assert calls[1]["database_url"].endswith("doctor.db")
 
 
 def test_help_command_prints_cli_help(monkeypatch) -> None:
