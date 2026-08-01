@@ -30,7 +30,7 @@ class AsyncEventSender:
         retry_base_delay:     float = 0.5,   # seconds; doubles each retry
         http_timeout:         float = 10.0,
     ):
-        self._api_key               = api_key
+        self._api_key               = api_key.strip()
         self._project_id            = project_id
         self._ingest_url            = backend_url.rstrip("/") + "/api/ingest"
         self._batch_size            = batch_size
@@ -45,6 +45,7 @@ class AsyncEventSender:
  
         # Reusable HTTP client — keeps a connection pool alive across batches.
         self._http = httpx.Client(timeout=http_timeout)
+        self._warned_missing_api_key = False
  
         # Daemon thread — exits automatically if the main thread dies without
         # calling shutdown().  atexit provides a cleaner final flush.
@@ -133,10 +134,14 @@ class AsyncEventSender:
             "project_id": self._project_id,
             "spans":      batch,
         })
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "Content-Type":  "application/json",
-        }
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        elif not self._warned_missing_api_key:
+            logger.warning(
+                "auditagent: ingest api key is empty; sending spans without an Authorization header."
+            )
+            self._warned_missing_api_key = True
         delay = self._retry_base_delay
         for attempt in range(1, self._max_retries + 1):
             try:

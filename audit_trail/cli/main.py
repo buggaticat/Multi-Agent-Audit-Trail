@@ -228,6 +228,36 @@ def _pnpm_command() -> list[str]:
     return [pnpm or "pnpm"]
 
 
+def _workspace_web_dependencies_ready(workspace_root: Path) -> bool:
+    """Return True when the web workspace looks installed enough to run Next.js."""
+
+    return (workspace_root / "node_modules").is_dir() and (workspace_root / "apps" / "web" / "node_modules").is_dir()
+
+
+def _install_workspace_web_dependencies(workspace_root: Path, env: dict[str, str]) -> bool:
+    """Install the pnpm workspace dependencies needed by the web app."""
+
+    _print_status("Web workspace dependencies are missing. Bootstrapping them now.")
+    install_cmd = [*_pnpm_command(), "install"]
+    try:
+        completed = subprocess.run(install_cmd, cwd=workspace_root, env=env, check=False)
+    except FileNotFoundError:
+        _print_status(
+            "Corepack/Pnpm was not found. Install Node.js with Corepack enabled, or run "
+            "`corepack pnpm install` from the repository root before starting the web app."
+        )
+        return False
+
+    if completed.returncode != 0:
+        _print_status(
+            "Automatic workspace install failed. Run `corepack pnpm install` from the "
+            "repository root and try again."
+        )
+        return False
+
+    return _workspace_web_dependencies_ready(workspace_root)
+
+
 def _run_logs(args: argparse.Namespace) -> int:
     """Start the backend and web app for the local website."""
 
@@ -242,6 +272,9 @@ def _run_logs(args: argparse.Namespace) -> int:
             "or set AUDIT_TRAIL_WORKSPACE_ROOT to that directory."
         )
         return 1
+    if not _workspace_web_dependencies_ready(workspace_root):
+        if not _install_workspace_web_dependencies(workspace_root, env):
+            return 1
     backend_cmd = [
         sys.executable,
         "-m",

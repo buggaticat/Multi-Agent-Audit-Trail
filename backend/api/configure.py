@@ -12,6 +12,10 @@ Usage:
         project_id  = "proj_abc",
         backend_url = "http://localhost:8000",   # or your deployed URL
     )
+
+If `api_key` is blank, the sender will skip the Authorization header and rely
+on an open ingest endpoint. That is useful for local dev mode, but a backend
+with `AUDITAGENT_INGEST_KEY` set still requires a non-empty key.
 """
  
 from __future__ import annotations

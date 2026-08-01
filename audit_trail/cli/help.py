@@ -35,7 +35,8 @@ CLI_HELP_TEXT = dedent(
           Notes:
             This command sets the runtime env needed by the web app and waits for
             the backend /health endpoint before starting the web app. It starts
-            the web app through Corepack/Pnpm when available.
+            the web app through Corepack/Pnpm when available and bootstraps the
+            workspace dependencies automatically if they are missing.
 
       audit_trail init-db [--quiet] [--database-path PATH]
           Create or migrate the local database schema.

@@ -9,9 +9,13 @@ the Logs investigation workspace and Dashboard analytics shell described in
 From the repository root:
 
 ```bash
-pnpm install
-pnpm --filter @audit-trail/web dev
+corepack pnpm install
+corepack pnpm --filter @audit-trail/web dev
 ```
+
+The `audit_trail run logs` command will install the workspace dependencies on
+first launch if they are missing, so this step is only needed when you want to
+preinstall the web app yourself.
 
 The UI reads logs and dashboard aggregates from the FastAPI backend and sends
 assistant questions to its LangGraph endpoint. Configure these server-side

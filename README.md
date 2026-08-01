@@ -23,7 +23,8 @@ python -m pip install audit-trail-agent
 ```
 
 The `run logs` subcommand expects the repository workspace because it starts
-the local Next.js app through `pnpm`.
+the local Next.js app through `pnpm`. If the web workspace dependencies are
+missing, the CLI bootstraps them automatically with Corepack/Pnpm.
 
 ## Local SDK quickstart
 

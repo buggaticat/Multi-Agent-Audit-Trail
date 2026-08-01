@@ -43,6 +43,7 @@ def test_run_logs_starts_backend_and_webapp(monkeypatch) -> None:
     monkeypatch.setattr(cli_main.subprocess, "Popen", fake_popen)
     monkeypatch.setattr(cli_main.subprocess, "run", fake_run)
     monkeypatch.setattr(cli_main, "_pnpm_command", lambda: ["corepack", "pnpm"])
+    monkeypatch.setattr(cli_main, "_workspace_web_dependencies_ready", lambda _root: True)
     monkeypatch.setattr(cli_main, "_wait_for_backend", lambda _url, _backend_process=None, **_kwargs: (True, None))
     monkeypatch.setattr(
         cli_main,
@@ -88,6 +89,7 @@ def test_run_logs_reports_backend_exit_before_ready(monkeypatch) -> None:
         return fake_process
 
     monkeypatch.setattr(cli_main.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(cli_main, "_workspace_web_dependencies_ready", lambda _root: True)
     monkeypatch.setattr(cli_main, "_wait_for_backend", lambda _url, _backend_process=None, **_kwargs: (False, "The backend exited before it became ready. Check the backend output above."))
     monkeypatch.setattr(
         cli_main,
@@ -111,6 +113,45 @@ def test_run_logs_reports_backend_exit_before_ready(monkeypatch) -> None:
     assert exit_code == 1
     assert "backend_command" in captured
     assert fake_process.terminated is True
+
+
+def test_run_logs_bootstraps_missing_workspace_dependencies(monkeypatch, tmp_path) -> None:
+    workspace = tmp_path / "repo"
+    (workspace / "apps" / "web").mkdir(parents=True)
+    (workspace / "pnpm-workspace.yaml").write_text("packages:\n  - apps/*\n", encoding="utf-8")
+    (workspace / "apps" / "web" / "package.json").write_text("{}", encoding="utf-8")
+
+    messages: list[str] = []
+    calls: list[list[str]] = []
+    fake_process = _FakeProcess()
+
+    monkeypatch.setattr(cli_main, "_workspace_root", lambda: workspace)
+    monkeypatch.setattr(cli_main, "_print_status", messages.append)
+    monkeypatch.setattr(cli_main, "_pnpm_command", lambda: ["corepack", "pnpm"])
+    monkeypatch.setattr(
+        cli_main.subprocess,
+        "Popen",
+        lambda *args, **kwargs: fake_process,
+    )
+
+    def fake_run(command, cwd=None, env=None, check=None, **kwargs):
+        calls.append(command)
+        if command[-1] == "install":
+            (workspace / "node_modules").mkdir(parents=True, exist_ok=True)
+            (workspace / "apps" / "web" / "node_modules").mkdir(parents=True, exist_ok=True)
+            return CompletedProcess(command, 0)
+        return CompletedProcess(command, 0)
+
+    monkeypatch.setattr(cli_main.subprocess, "run", fake_run)
+    monkeypatch.setattr(cli_main, "_wait_for_backend", lambda _url, _backend_process=None, **_kwargs: (True, None))
+
+    exit_code = cli_main.main(["run", "logs"])
+
+    assert exit_code == 0
+    assert calls[0][-1] == "install"
+    assert calls[-1] == ["corepack", "pnpm", "--filter", "@audit-trail/web", "run", "dev"]
+    assert messages
+    assert "Bootstrapping them now" in messages[0]
 
 
 def test_database_flags_work_after_subcommands(monkeypatch) -> None:
