@@ -72,7 +72,8 @@ test("exportRows falls back to a browser download when the save picker is unavai
     remove() {},
   };
 
-  (globalThis as typeof globalThis & { window?: unknown }).window = {};
+  const globalWindow = globalThis as unknown as { window?: Window };
+  globalWindow.window = {} as unknown as Window;
   (globalThis as typeof globalThis & { document: unknown }).document = {
     body: {
       appendChild(node: unknown) {
@@ -93,17 +94,17 @@ test("exportRows falls back to a browser download when the save picker is unavai
     await exportRows(rows, "json", "auditagent-logs");
     await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {
-    (globalThis as typeof globalThis & { window?: unknown }).window = originalWindow;
+    globalWindow.window = originalWindow as Window | undefined;
     globalThis.document = originalDocument;
     if (originalCreateObjectURL) {
       (URL as typeof URL & { createObjectURL?: (blob: Blob) => string }).createObjectURL = originalCreateObjectURL;
     } else {
-      delete (URL as typeof URL & { createObjectURL?: (blob: Blob) => string }).createObjectURL;
+      Reflect.deleteProperty(URL as typeof URL & { createObjectURL?: (blob: Blob) => string }, "createObjectURL");
     }
     if (originalRevokeObjectURL) {
       (URL as typeof URL & { revokeObjectURL?: (url: string) => void }).revokeObjectURL = originalRevokeObjectURL;
     } else {
-      delete (URL as typeof URL & { revokeObjectURL?: (url: string) => void }).revokeObjectURL;
+      Reflect.deleteProperty(URL as typeof URL & { revokeObjectURL?: (url: string) => void }, "revokeObjectURL");
     }
   }
 

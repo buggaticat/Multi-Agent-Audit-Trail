@@ -235,12 +235,16 @@ export function TraceChatPanel({
   onOpenTrace,
   width,
   collapsed,
+  selectedTraceId,
+  selectedSpanId,
   onToggleCollapsed,
   onResizeStart,
 }: {
   onOpenTrace: (traceId: string) => void;
   width: number;
   collapsed: boolean;
+  selectedTraceId: string | null;
+  selectedSpanId: string | null;
   onToggleCollapsed: () => void;
   onResizeStart: (event: React.PointerEvent<HTMLDivElement>) => void;
 }) {
@@ -357,11 +361,18 @@ export function TraceChatPanel({
     }
 
     setSending(true);
-    try {
+      try {
+      const requestBody: Record<string, unknown> = {
+        thread_id: threadId.current,
+        message: text,
+      };
+      if (selectedTraceId) requestBody.selected_trace_id = selectedTraceId;
+      if (selectedSpanId) requestBody.selected_span_id = selectedSpanId;
+
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ thread_id: threadId.current, message: text }),
+        body: JSON.stringify(requestBody),
         signal: controller.signal,
       });
       const raw = await response.text();

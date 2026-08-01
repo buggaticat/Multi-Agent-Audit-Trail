@@ -18,6 +18,7 @@ export default function Home() {
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const [chatWidth, setChatWidth] = useState(292);
   const chatResizeState = useRef<{ startX: number; startWidth: number } | null>(null);
+  const selectedSpan = spans.find((span) => span.id === selectedId) ?? null;
 
   const beginChatResize = (event: PointerEvent<HTMLDivElement>) => {
     if (chatCollapsed) return;
@@ -83,6 +84,8 @@ export default function Home() {
         onOpenTrace={setLogSearch}
         width={chatWidth}
         collapsed={chatCollapsed}
+        selectedTraceId={selectedSpan?.trace_id ?? null}
+        selectedSpanId={selectedSpan?.id ?? null}
         onToggleCollapsed={() => setChatCollapsed((value) => !value)}
         onResizeStart={beginChatResize}
       />

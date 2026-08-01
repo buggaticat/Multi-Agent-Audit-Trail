@@ -329,6 +329,12 @@ test("chat panel sends a message and opens the fetched log panel", async () => {
     }
 
     expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      thread_id: expect.any(String),
+      message: "Show the logs",
+      selected_trace_id: "trace-42",
+      selected_span_id: "span-7",
+    });
     return createResponse({
       answer: "Here is the answer",
       trace_id: "trace-42",
@@ -349,13 +355,15 @@ test("chat panel sends a message and opens the fetched log panel", async () => {
   });
 
   render(
-    React.createElement(TraceChatPanel, {
-      onOpenTrace,
-      width: 320,
-      collapsed: false,
-      onToggleCollapsed: vi.fn(),
-      onResizeStart: vi.fn(),
-    }),
+      React.createElement(TraceChatPanel, {
+        onOpenTrace,
+        width: 320,
+        collapsed: false,
+        selectedTraceId: "trace-42",
+        selectedSpanId: "span-7",
+        onToggleCollapsed: vi.fn(),
+        onResizeStart: vi.fn(),
+      }),
   );
 
   fireEvent.change(screen.getByPlaceholderText("Ask about your traces..."), { target: { value: "Show the logs" } });
