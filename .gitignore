@@ -11,3 +11,6 @@ node_modules/
 .codex-git/
 .vscode/
 backend-server*.log
+*.db
+run_logs_*.txt
+~$*.docx

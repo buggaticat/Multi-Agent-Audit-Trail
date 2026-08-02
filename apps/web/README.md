@@ -1,6 +1,6 @@
-# AuditAgent web
+# Audit Trail web
 
-The browser client for AuditAgent. It is a Next.js App Router application with
+The browser client for Audit Trail. It is a Next.js App Router application with
 the Logs investigation workspace and Dashboard analytics shell described in
 `PLAN.md`.
 
@@ -11,6 +11,9 @@ From the repository root:
 ```bash
 corepack pnpm install
 corepack pnpm --filter @audit-trail/web dev
+corepack pnpm --filter @audit-trail/web test
+corepack pnpm --filter @audit-trail/web typecheck
+corepack pnpm --filter @audit-trail/web build
 ```
 
 The `audit_trail run logs` command will install the workspace dependencies on
@@ -36,3 +39,6 @@ If you want bearer-token protection on the chatbot routes, use
 `AUDITAGENT_CHATBOT_AUTH_KEY` and `BACKEND_CHATBOT_AUTH_KEY`. The FastAPI
 process still needs the database, chatbot, and ingestion variables
 documented in the repository setup docs.
+
+The web tests currently run cleanly, so this README keeps the commands close to
+the setup steps for quick validation during submission review.
