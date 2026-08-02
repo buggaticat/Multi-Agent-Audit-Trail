@@ -2,7 +2,7 @@
 
 The browser client for Audit Trail. It is a Next.js App Router application with
 the Logs investigation workspace and Dashboard analytics shell described in
-`PLAN.md`.
+[`docs/plan.md`](../../docs/plan.md).
 
 ## Run locally
 

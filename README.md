@@ -21,10 +21,26 @@ The `run logs` subcommand expects the repository workspace because it starts
 the local Next.js app through `pnpm`. If the web workspace dependencies are
 missing, the CLI bootstraps them automatically with Corepack/Pnpm.
 
+## LLM Provider Setup
+
+Audit Trail currently logs OpenAI and Anthropic clients only. Before wrapping
+one of those clients, set the API key for the provider you want to log:
+
+```bash
+# OpenAI
+export OPENAI_API_KEY="..."
+
+# Anthropic
+export ANTHROPIC_API_KEY="..."
+```
+
+If you are using PowerShell, set the matching `$env:` variable in the same
+shell before running your app.
+
 ## Chatbot Setup
 
-If you want to use the chatbot, configure its API key before starting the API
-or the web app:
+The chatbot is separate from the provider key above. If you want to use the
+chatbot, configure its API key before starting the API or the web app:
 
 ```bash
 audit_trail config chatbot-key
@@ -52,8 +68,8 @@ Create the local database:
 audit_trail init-db --database-path ./audit_trail.db
 ```
 
-Use the SDK wrapper. Completed spans are written to the configured local
-database automatically. The SDK reads `DATABASE_URL` and
+Use the SDK wrapper with an OpenAI or Anthropic client. Completed spans are
+written to the configured local database automatically. The SDK reads `DATABASE_URL` and
 `AUDIT_TRAIL_PROJECT_ID` when present, otherwise it uses
 `sqlite:///./audit_trail.db` and project `default`.
 
@@ -106,20 +122,16 @@ corepack pnpm --filter @audit-trail/web build
 
 ## Submission Bundle
 
-The files intended for submission are the write-up, supporting screenshots, and
-demo recordings in the repository root.
+The submission write-up in this repo is `audit_trail_writeup.docx`.
 
-- `submission_writeup_with_images.md` and `submission_writeup_with_images.docx`
-  are the preferred final report formats.
-- `submission_writeup_revised.*` and `submission_writeup.*` are earlier report
-  variants kept for reference.
-- `generate_submission_writeup.py` regenerates the image-backed report.
-- `run_logs_*.txt`, `tmp_*.db`, and `~$*.docx` are local-only artifacts and are
-  ignored so they do not get committed by accident.
+- `audit_trail_writeup.docx` is the document to submit.
+- The other screenshots and videos in the repository root are supporting
+  reference assets, not the write-up itself.
 
 ## Documentation
 
-- [`TESTING.md`](./TESTING.md) explains the current test suite, what each layer covers, and what is intentionally out of scope.
+- [`docs/plan.md`](./docs/plan.md) lays out the webapp roadmap and architecture decisions.
+- [`docs/testing.md`](./docs/testing.md) explains the current test suite, what each layer covers, and what is intentionally out of scope.
 - [`apps/web/README.md`](./apps/web/README.md) covers the Next.js web client setup and local run instructions.
 - [`docs/cli_help.md`](./docs/cli_help.md) mirrors `audit_trail help cli`.
 - [`docs/sdk_help.md`](./docs/sdk_help.md) mirrors `audit_trail help sdk`.
